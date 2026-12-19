@@ -1,0 +1,8 @@
+#!/bin/sh
+# runit service for hollow-netd. Installed to /etc/sv/hollow-netd/run.
+#
+# No dependency ordering against iwd: hollow-netd watches for iwd's bus name
+# and registers its agent whenever iwd appears, so either start order works
+# and an iwd restart does not need a restart here.
+exec 2>&1
+exec /usr/local/bin/hollow-netd

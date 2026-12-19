@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <theme>
+    <name>199x</name>
+    <cornerRadius>0</cornerRadius>
+    <font place="ActiveWindow"><name>Sans</name><size>8</size><weight>bold</weight></font>
+    <font place="InactiveWindow"><name>Sans</name><size>8</size><weight>bold</weight></font>
+  </theme>
+</labwc_config>

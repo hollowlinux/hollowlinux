@@ -1,0 +1,1544 @@
+diff --git a/data/issue b/data/issue
+index c6b86b0..99f5219 100644
+--- a/data/issue
++++ b/data/issue
+@@ -2,10 +2,10 @@
+ 
+ Welcome to the Void Linux Live system. Two users are available to log in:
+ 
+-	- root:voidlinux
+-	- anon:voidlinux
++	- root:hollow
++	- oos:hollow
+ 
+-The `anon` user additionally has `sudo(8)` permissions to run any command
++The `oos` user additionally has `sudo(8)` permissions to run any command
+ without a password.
+ 
+ To start the installation please type:
+diff --git a/data/splash.png b/data/splash.png
+index f0e3a9a32c94567fa3521ab252fdf22227feb02b..fbf85d900c4be727a7919b73aa348bc4f57c1a20 100644
+GIT binary patch
+literal 4782
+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
+Gjr|v}ZmPTh
+
+literal 11858
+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
+DZrWuS
+
+diff --git a/dracut/vmklive/adduser.sh b/dracut/vmklive/adduser.sh
+old mode 100644
+new mode 100755
+index 68d94b2..c73c870
+--- a/dracut/vmklive/adduser.sh
++++ b/dracut/vmklive/adduser.sh
+@@ -6,12 +6,12 @@ if ! type getarg >/dev/null 2>&1 && ! type getargbool >/dev/null 2>&1; then
+     . /lib/dracut-lib.sh
+ fi
+ 
+-echo void-live > ${NEWROOT}/etc/hostname
++echo deanblunt > ${NEWROOT}/etc/hostname
+ 
+ USERNAME=$(getarg live.user)
+ USERSHELL=$(getarg live.shell)
+ 
+-[ -z "$USERNAME" ] && USERNAME=anon
++[ -z "$USERNAME" ] && USERNAME=oos
+ [ -x $NEWROOT/bin/bash -a -z "$USERSHELL" ] && USERSHELL=/bin/bash
+ [ -z "$USERSHELL" ] && USERSHELL=/bin/sh
+ 
+@@ -27,9 +27,9 @@ fi
+ chroot ${NEWROOT} useradd -m -c $USERNAME -G audio,video,wheel -s $USERSHELL $USERNAME
+ chroot ${NEWROOT} passwd -d $USERNAME >/dev/null 2>&1
+ 
+-# Setup default root/user password (voidlinux).
+-chroot ${NEWROOT} sh -c 'echo "root:voidlinux" | chpasswd -c SHA512'
+-chroot ${NEWROOT} sh -c "echo "$USERNAME:voidlinux" | chpasswd -c SHA512"
++# Setup default root/user password (hollow).
++chroot ${NEWROOT} sh -c 'echo "root:hollow" | chpasswd -c SHA512'
++chroot ${NEWROOT} sh -c "echo "$USERNAME:hollow" | chpasswd -c SHA512"
+ 
+ # Enable sudo permission by default.
+ if [ -f ${NEWROOT}/etc/sudoers ]; then
+diff --git a/dracut/vmklive/display-manager-autologin.sh b/dracut/vmklive/display-manager-autologin.sh
+index 9c86f33..90347af 100644
+--- a/dracut/vmklive/display-manager-autologin.sh
++++ b/dracut/vmklive/display-manager-autologin.sh
+@@ -5,7 +5,7 @@
+ type getarg >/dev/null 2>&1 || . /lib/dracut-lib.sh
+ 
+ USERNAME=$(getarg live.user)
+-[ -z "$USERNAME" ] && USERNAME=anon
++[ -z "$USERNAME" ] && USERNAME=oos
+ 
+ # Configure GDM autologin
+ if [ -d ${NEWROOT}/etc/gdm ]; then
+diff --git a/grub/grub.cfg b/grub/grub.cfg
+index c5ab087..54860b8 100644
+--- a/grub/grub.cfg
++++ b/grub/grub.cfg
+@@ -11,5 +11,5 @@ insmod ntfs
+ insmod hfsplus
+ insmod linux
+ insmod chain
+-search --file --no-floppy --set=voidlive "/boot/grub/grub_void.cfg"
+-source "(${voidlive})/boot/grub/grub_void.cfg"
++search --file --no-floppy --set=hollowlive "/boot/grub/grub_hollow.cfg"
++source "(${hollowlive})/boot/grub/grub_hollow.cfg"
+diff --git a/grub/grub_void.cfg.post b/grub/grub_void.cfg.post
+deleted file mode 100644
+index 81b9162..0000000
+--- a/grub/grub_void.cfg.post
++++ /dev/null
+@@ -1 +0,0 @@
+-fi # for if [ cpuid -l ] in grub_void.cfg.pre
+diff --git a/grub/grub_void.cfg.pre b/grub/grub_void.cfg.pre
+deleted file mode 100644
+index dc59be7..0000000
+--- a/grub/grub_void.cfg.pre
++++ /dev/null
+@@ -1,36 +0,0 @@
+-export voidlive
+-
+-set pager="1"
+-set locale_dir="(${voidlive})/boot/grub/locale"
+-
+-if [ -e "${prefix}/${grub_cpu}-${grub_platform}/all_video.mod" ]; then
+-	insmod all_video
+-else
+-	insmod efi_gop
+-	insmod efi_uga
+-	insmod video_bochs
+-	insmod video_cirrus
+-fi
+-
+-insmod font
+-
+-if loadfont "(${voidlive})/boot/grub/fonts/unicode.pf2" ; then
+-	insmod gfxterm
+-	set gfxmode="auto"
+-
+-	terminal_input console
+-	terminal_output gfxterm
+-
+-	insmod png
+-	background_image "(${voidlive})/boot/isolinux/@@SPLASHIMAGE@@"
+-fi
+-
+-# Set default menu entry
+-default=linux
+-timeout=15
+-timeout_style=menu
+-
+-# GRUB init tune for accessibility
+-play 600 988 1 1319 4
+-
+-if [ cpuid -l ]; then
+diff --git a/installer.sh b/installer.sh
+old mode 100755
+new mode 100644
+index f2322d0..aeaafe5
+--- a/installer.sh
++++ b/installer.sh
+@@ -42,6 +42,8 @@ PARTITIONS_DONE=
+ NETWORK_DONE=
+ FILESYSTEMS_DONE=
+ MIRROR_DONE=
++LUKS_DONE=
++INITSYSTEM_DONE=
+ 
+ TARGETDIR=/mnt/target
+ LOG=/dev/tty8
+@@ -97,7 +99,7 @@ WIDGET_SIZE="10 70"
+ DIALOG() {
+     rm -f $ANSWER
+     dialog --colors --keep-tite --no-shadow --no-mouse \
+-        --backtitle "${BOLD}${WHITE}Void Linux installation -- https://www.voidlinux.org (@@MKLIVE_VERSION@@)${RESET}" \
++        --backtitle "${BOLD}${WHITE}Hollow Linux installation -- lunae.pw/hollow${RESET}" \
+         --cancel-label "Back" --aspect 20 "$@" 2>$ANSWER
+     return $?
+ }
+@@ -105,7 +107,7 @@ DIALOG() {
+ INFOBOX() {
+     # Note: dialog --infobox and --keep-tite don't work together
+     dialog --colors --no-shadow --no-mouse \
+-        --backtitle "${BOLD}${WHITE}Void Linux installation -- https://www.voidlinux.org (@@MKLIVE_VERSION@@)${RESET}" \
++        --backtitle "${BOLD}${WHITE}Hollow Linux installation -- lunae.pw/hollow${RESET}" \
+         --title "${TITLE}" --aspect 20 --infobox "$@"
+ }
+ 
+@@ -118,6 +120,11 @@ DIE() {
+     if [ -w /proc/sys/kernel/printk ]; then
+         echo 4 >/proc/sys/kernel/printk
+     fi
++    # close any open LUKS containers
++    local luks_dev=$(get_option LUKS_DEVICE)
++    if [ -n "$luks_dev" ]; then
++        cryptsetup close hollow_root 2>/dev/null || true
++    fi
+     umount_filesystems
+     exit $rval
+ }
+@@ -335,7 +342,6 @@ show_disks() {
+     # IDE
+     for dev in $(ls /sys/block|grep -E '^hd'); do
+         if [ "$(cat /sys/block/$dev/device/media)" = "disk" ]; then
+-            # Find out nr sectors and bytes per sector;
+             echo "/dev/$dev"
+             size=$(cat /sys/block/$dev/size)
+             sectorsize=$(cat /sys/block/$dev/queue/hw_sector_size)
+@@ -362,8 +368,6 @@ show_disks() {
+ }
+ 
+ get_partfs() {
+-    # Get fs type from configuration if available. This ensures
+-    # that the user is shown the proper fs type if they install the system.
+     local part="$1"
+     local default="${2:-none}"
+     local fstype=$(grep "MOUNTPOINT ${part} " "$CONF_FILE"|awk '{print $3}')
+@@ -377,7 +381,6 @@ show_partitions() {
+     while [ $# -ne 0 ]; do
+         disk=$(basename $1)
+         shift 2
+-        # ATA/SCSI/SATA
+         for p in /sys/block/$disk/$disk*; do
+             if [ -d $p ]; then
+                 part=$(basename $p)
+@@ -425,7 +428,6 @@ show_partitions() {
+         echo "size:${fssize:-unknown};fstype:$(get_partfs "/dev/cciss/$part")"
+     done
+     if [ -e /sbin/lvs ]; then
+-        # LVM
+         lvs --noheadings|while read lvname vgname perms size; do
+             echo "/dev/mapper/${vgname}-${lvname}"
+             echo "size:${size};fstype:$(get_partfs "/dev/mapper/${vgname}-${lvname}" lvm)"
+@@ -433,10 +435,285 @@ show_partitions() {
+     fi
+ }
+ 
++##
++## INIT SYSTEM SELECTION
++##
++menu_initsystem() {
++    DIALOG --title " Select Init System " \
++        --menu "${MENULABEL}\n\n${BOLD}The live environment runs runit. Your installed system can use any of the below.${RESET}" \
++        16 72 0 \
++        "runit"  "Void's default. Fast, simple, no bullshit." \
++        "dinit"  "Dependency-based, clean design, good for desktops." \
++        "s6"     "Extremely minimal. For those who enjoy suffering (affectionately)." \
++        "openrc" "The good one from Gentoo. Familiar if you've used it before." \
++        "---"    ">>> SYSTEMD -- NOT TODAY SATAN <<<"
++
++    if [ $? -ne 0 ]; then return; fi
++
++    local choice
++    choice=$(cat $ANSWER)
++
++    if [ "$choice" = "---" ]; then
++        DIALOG --title " lol no " \
++            --msgbox "\n${BOLD}${RED}FUCK SYSTEMD${RESET}\n\n\
++systemd is not, has never been, and will never be an option in Hollow Linux.\n\n\
++${BOLD}Choose something else.${RESET}" 12 50
++        menu_initsystem
++        return
++    fi
++
++    set_option INITSYSTEM "$choice"
++    INITSYSTEM_DONE=1
++
++    DIALOG --msgbox "${BOLD}${GREEN}Init system set to: ${choice}${RESET}\n\n\
++The installer will configure your target system to boot with ${BOLD}${choice}${RESET}." 8 60
++}
++
++configure_initsystem() {
++    local initsys
++    initsys=$(get_option INITSYSTEM)
++    [ -z "$initsys" ] && initsys="runit"
++
++    echo "Configuring init system: $initsys" >$LOG
++
++    case "$initsys" in
++        runit)
++            # runit is the live default, already in target from copy_rootfs
++            # nothing extra to do
++            ;;
++
++        dinit)
++            INFOBOX "Installing dinit in target system..." 4 60
++            xbps-install -r $TARGETDIR -Sy dinit dinit-utils >>$LOG 2>&1 || true
++
++            # Install dinit service files for common services
++            # dinit uses /etc/dinit.d/
++            mkdir -p $TARGETDIR/etc/dinit.d/boot.d
++
++            # Write a basic boot script that handles what runit's 1/2/3 would
++            cat > $TARGETDIR/etc/dinit.d/boot <<'EOF'
++# dinit boot service for Hollow Linux
++type = scripted
++start-command = /etc/dinit.d/scripts/boot-start.sh
++stop-command = /etc/dinit.d/scripts/boot-stop.sh
++EOF
++            mkdir -p $TARGETDIR/etc/dinit.d/scripts
++            cat > $TARGETDIR/etc/dinit.d/scripts/boot-start.sh <<'EOF'
++#!/bin/sh
++# Basic system init
++hostname -F /etc/hostname
++sysctl -p /etc/sysctl.d/*.conf 2>/dev/null || true
++EOF
++            chmod +x $TARGETDIR/etc/dinit.d/scripts/boot-start.sh
++
++            # Point /sbin/init at dinit
++            chroot $TARGETDIR ln -sf /usr/bin/dinit /sbin/init 2>>$LOG || true
++
++            # Update GRUB cmdline to use dinit
++            sed -i 's|^\(GRUB_CMDLINE_LINUX_DEFAULT=".*\)"|\1 init=/usr/bin/dinit"|' \
++                $TARGETDIR/etc/default/grub
++            ;;
++
++        s6)
++            INFOBOX "Installing s6 in target system..." 4 60
++            xbps-install -r $TARGETDIR -Sy s6 s6-rc s6-linux-init >>$LOG 2>&1 || true
++
++            INFOBOX "Setting up s6-linux-init boot files..." 4 60
++            # s6-linux-init-maker sets up /etc/s6-linux-init/current
++            chroot $TARGETDIR s6-linux-init-maker \
++                -1 \
++                -f /etc/s6/skel \
++                -p "/usr/bin:/usr/sbin:/bin:/sbin" \
++                -d /etc/s6-linux-init/current \
++                >>$LOG 2>&1 || true
++
++            # Point /sbin/init at s6-linux-init
++            chroot $TARGETDIR ln -sf /etc/s6-linux-init/current/bin/init /sbin/init 2>>$LOG || true
++
++            sed -i 's|^\(GRUB_CMDLINE_LINUX_DEFAULT=".*\)"|\1 init=/etc/s6-linux-init/current/bin/init"|' \
++                $TARGETDIR/etc/default/grub
++            ;;
++
++        openrc)
++            INFOBOX "Installing OpenRC in target system..." 4 60
++            xbps-install -r $TARGETDIR -Sy openrc >>$LOG 2>&1 || true
++
++            # openrc needs its /run/openrc dir
++            mkdir -p $TARGETDIR/run/openrc
++
++            # Set up basic runlevels
++            for runlevel in sysinit boot default shutdown; do
++                mkdir -p $TARGETDIR/etc/runlevels/$runlevel
++            done
++
++            # Enable basic services in the right runlevels
++            local sysinit_svcs="devfs dmesg udev udev-trigger"
++            local boot_svcs="bootmisc fsck hostname localmount loopback modules swap sysctl syslog"
++            local default_svcs="NetworkManager"
++            local shutdown_svcs="killprocs mount-ro savecache"
++
++            for svc in $sysinit_svcs; do
++                [ -f $TARGETDIR/etc/init.d/$svc ] && \
++                    ln -sf /etc/init.d/$svc $TARGETDIR/etc/runlevels/sysinit/$svc 2>>$LOG || true
++            done
++            for svc in $boot_svcs; do
++                [ -f $TARGETDIR/etc/init.d/$svc ] && \
++                    ln -sf /etc/init.d/$svc $TARGETDIR/etc/runlevels/boot/$svc 2>>$LOG || true
++            done
++            for svc in $default_svcs; do
++                [ -f $TARGETDIR/etc/init.d/$svc ] && \
++                    ln -sf /etc/init.d/$svc $TARGETDIR/etc/runlevels/default/$svc 2>>$LOG || true
++            done
++            for svc in $shutdown_svcs; do
++                [ -f $TARGETDIR/etc/init.d/$svc ] && \
++                    ln -sf /etc/init.d/$svc $TARGETDIR/etc/runlevels/shutdown/$svc 2>>$LOG || true
++            done
++
++            # Point /sbin/init at openrc-init
++            chroot $TARGETDIR ln -sf /sbin/openrc-init /sbin/init 2>>$LOG || true
++
++            sed -i 's|^\(GRUB_CMDLINE_LINUX_DEFAULT=".*\)"|\1 init=/sbin/openrc-init"|' \
++                $TARGETDIR/etc/default/grub
++            ;;
++    esac
++
++    echo "Init system configuration complete: $initsys" >>$LOG
++}
++
++##
++## LUKS SETUP
++##
++menu_luks() {
++    local _firstpass _secondpass _again _desc _dev
++
++    # Ask whether to use LUKS at all
++    DIALOG --title " Full Disk Encryption " \
++        --yesno "\n${BOLD}Do you want to encrypt your root partition with LUKS2?${RESET}\n\n\
++This will encrypt the partition you assign as / using cryptsetup.\n\
++You will need to enter your passphrase at every boot.\n\n\
++${BOLD}${RED}Recommended for all Hollow Linux installs.${RESET}" 12 70
++    if [ $? -ne 0 ]; then
++        set_option LUKS_ENABLED 0
++        LUKS_DONE=1
++        return
++    fi
++
++    # Pick which partition to encrypt
++    DIALOG --title " Select partition to encrypt (your future / partition) " \
++        --menu "$MENULABEL" ${MENUSIZE} $(show_partitions)
++    if [ $? -ne 0 ]; then return; fi
++    _dev=$(cat $ANSWER)
++
++    # Passphrase entry
++    while true; do
++        if [ -z "${_firstpass}" ]; then
++            _desc="Enter LUKS passphrase for ${_dev}"
++        else
++            _again=" again"
++        fi
++        DIALOG --insecure --passwordbox "${_desc}${_again}" ${INPUTSIZE}
++        if [ $? -ne 0 ]; then
++            unset _firstpass _secondpass
++            return
++        fi
++        if [ -z "${_firstpass}" ]; then
++            _firstpass="$(cat $ANSWER)"
++        else
++            _secondpass="$(cat $ANSWER)"
++        fi
++        if [ -n "${_firstpass}" -a -n "${_secondpass}" ]; then
++            if [ "${_firstpass}" != "${_secondpass}" ]; then
++                INFOBOX "Passphrases do not match! Try again." 6 60
++                unset _firstpass _secondpass _again
++                sleep 2 && clear && continue
++            fi
++            set_option LUKS_DEVICE "${_dev}"
++            set_option LUKS_PASSPHRASE "${_firstpass}"
++            set_option LUKS_ENABLED 1
++            LUKS_DONE=1
++            DIALOG --msgbox "${BOLD}${GREEN}LUKS encryption configured for ${_dev}.${RESET}\n\n\
++When setting up filesystems, assign ${BOLD}/dev/mapper/hollow_root${RESET} as your / partition." 10 70
++            break
++        fi
++    done
++}
++
++setup_luks() {
++    local dev=$(get_option LUKS_DEVICE)
++    local pass=$(get_option LUKS_PASSPHRASE)
++
++    [ "$(get_option LUKS_ENABLED)" != "1" ] && return
++
++    INFOBOX "Setting up LUKS2 encryption on ${dev} ..." 4 60
++    echo "Setting up LUKS2 on $dev..." >$LOG
++
++    # Format with LUKS2, argon2id KDF (memory-hard, resistant to bruteforce)
++    echo -n "${pass}" | cryptsetup luksFormat \
++        --type luks2 \
++        --cipher aes-xts-plain64 \
++        --key-size 512 \
++        --hash sha512 \
++        --pbkdf argon2id \
++        --pbkdf-memory 1048576 \
++        --pbkdf-parallel 4 \
++        --iter-time 5000 \
++        --batch-mode \
++        "${dev}" - >>$LOG 2>&1
++
++    if [ $? -ne 0 ]; then
++        DIALOG --msgbox "${BOLD}${RED}ERROR:${RESET} cryptsetup luksFormat failed!\nCheck $LOG for errors." ${MSGBOXSIZE}
++        DIE 1
++    fi
++
++    # Open the container
++    INFOBOX "Opening LUKS container..." 4 60
++    echo -n "${pass}" | cryptsetup open --type luks2 "${dev}" hollow_root - >>$LOG 2>&1
++
++    if [ $? -ne 0 ]; then
++        DIALOG --msgbox "${BOLD}${RED}ERROR:${RESET} cryptsetup open failed!\nCheck $LOG for errors." ${MSGBOXSIZE}
++        DIE 1
++    fi
++
++    echo "LUKS container opened at /dev/mapper/hollow_root" >$LOG
++}
++
++configure_luks_initramfs() {
++    local dev=$(get_option LUKS_DEVICE)
++    [ "$(get_option LUKS_ENABLED)" != "1" ] && return
++
++    local luks_uuid=$(blkid -s UUID -o value "$dev")
++
++    # Write crypttab
++    echo "hollow_root UUID=${luks_uuid} none luks,discard" > $TARGETDIR/etc/crypttab
++
++    # dracut needs to know about the LUKS device
++    mkdir -p $TARGETDIR/etc/dracut.conf.d
++    cat > $TARGETDIR/etc/dracut.conf.d/luks.conf << EOF
++add_dracutmodules+=" crypt "
++install_items+=" cryptsetup "
++EOF
++
++    # Update GRUB to pass cryptdevice on cmdline
++    local current_cmdline=$(grep '^GRUB_CMDLINE_LINUX_DEFAULT' $TARGETDIR/etc/default/grub | sed 's/GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/\1/')
++    sed -i "s|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT=\"${current_cmdline} rd.luks.uuid=${luks_uuid} rd.luks.name=${luks_uuid}=hollow_root root=/dev/mapper/hollow_root\"|" \
++        $TARGETDIR/etc/default/grub
++
++    echo "LUKS initramfs configured for UUID=${luks_uuid}" >$LOG
++}
++
+ menu_filesystems() {
+     local dev fstype fssize mntpoint reformat
++    local luks_hint=""
++
++    if [ "$(get_option LUKS_ENABLED)" = "1" ]; then
++        luks_hint="\n${BOLD}${CYAN}LUKS enabled:${RESET} use ${BOLD}/dev/mapper/hollow_root${RESET} for your / partition.\n"
++    fi
+ 
+     while true; do
++        DIALOG --ok-label "Change" --cancel-label "Done" \
++            --title " Select the partition to edit " \
++            --msgbox "${luks_hint}${MENULABEL}" 10 70 2>/dev/null || true
++
+         DIALOG --ok-label "Change" --cancel-label "Done" \
+             --title " Select the partition to edit " --menu "$MENULABEL" \
+             ${MENUSIZE} $(show_partitions)
+@@ -518,8 +795,10 @@ At least 1 partition is required for the rootfs (/). For this partition,\n
+ at least 2GB is required, but more is recommended. The rootfs partition\n
+ should have the partition type \`Linux Filesystem'. For swap, RAM*2\n
+ should be enough and the partition type \`Linux swap' should be used.\n\n
++${BOLD}${CYAN}TIP: If using LUKS, create a separate unencrypted /boot partition (500MB ext4)\n
++and an encrypted partition for / (the rest of the disk).${RESET}\n\n
+ ${BOLD}WARNING: /usr is not supported as a separate partition.${RESET}\n
+-${RESET}\n" 23 80
++${RESET}\n" 27 80
+             if [ $? -eq 0 ]; then
+                 while true; do
+                     clear; $software $device; PARTITIONS_DONE=1
+@@ -573,7 +852,6 @@ menu_locale() {
+         echo "$f|$(iso639_language $ISO639) ($(iso3166_country $ISO3166))|" >> $TMPFILE
+     done
+     clear
+-    # Sort by ISO-639 language names
+     LOCALES=$(sort -t '|' -k 2 < $TMPFILE | xargs | sed -e's/| /|/g')
+     rm -f $TMPFILE
+     while true; do
+@@ -593,7 +871,6 @@ set_locale() {
+         local LOCALE="$(get_option LOCALE)"
+         : "${LOCALE:=C.UTF-8}"
+         sed -i -e "s|LANG=.*|LANG=$LOCALE|g" $TARGETDIR/etc/locale.conf
+-        # Uncomment locale from /etc/default/libc-locales and regenerate it.
+         sed -e "/${LOCALE}/s/^\#//" -i $TARGETDIR/etc/default/libc-locales
+         echo "Running xbps-reconfigure -f glibc-locales ..." >$LOG
+         chroot $TARGETDIR xbps-reconfigure -f glibc-locales >$LOG 2>&1
+@@ -621,7 +898,6 @@ menu_timezone() {
+ 
+ set_timezone() {
+     local TIMEZONE="$(get_option TIMEZONE)"
+-
+     ln -sf "/usr/share/zoneinfo/${TIMEZONE}" "${TARGETDIR}/etc/localtime"
+ }
+ 
+@@ -640,7 +916,7 @@ menu_hostname() {
+ 
+ set_hostname() {
+     local hostname="$(get_option HOSTNAME)"
+-    echo "${hostname:-void}" > $TARGETDIR/etc/hostname
++    echo "${hostname:-hollow}" > $TARGETDIR/etc/hostname
+ }
+ 
+ menu_rootpassword() {
+@@ -690,7 +966,6 @@ menu_useraccount() {
+         DIALOG --inputbox "Enter a primary login name:" ${INPUTSIZE} "$_preset"
+         if [ $? -eq 0 ]; then
+             _userlogin="$(cat $ANSWER)"
+-            # based on useradd(8) § Caveats
+             if [ "${#_userlogin}" -le 32 ] && [[ "${_userlogin}" =~ ^[a-z_][a-z0-9_-]*[$]?$ ]]; then
+                 set_option USERLOGIN "${_userlogin}"
+                 USERLOGIN_DONE=1
+@@ -707,7 +982,7 @@ menu_useraccount() {
+ 
+     while true; do
+         _preset=$(get_option USERNAME)
+-        [ -z "$_preset" ] && _preset="Void User"
++        [ -z "$_preset" ] && _preset="Hollow User"
+         DIALOG --inputbox "Enter a display name for login '$(get_option USERLOGIN)' :" \
+             ${INPUTSIZE} "$_preset"
+         if [ $? -eq 0 ]; then
+@@ -759,7 +1034,6 @@ menu_useraccount() {
+             else
+                 _status=on
+             fi
+-            # ignore the groups of root, existing users, and package groups
+             if [[ "${_gid}" -ge 1000 || "${_group}" = "_"* || "${_group}" =~ ^(root|nogroup|chrony|dbus|lightdm|polkitd)$ ]]; then
+                 continue
+             fi
+@@ -819,9 +1093,8 @@ set_bootloader() {
+ 
+     if [ "$dev" = "none" ]; then return; fi
+ 
+-    # Check if it's an EFI system via efivars module.
+     if [ -n "$EFI_SYSTEM" ]; then
+-        grub_args="--target=$EFI_TARGET --efi-directory=/boot/efi --bootloader-id=void_grub --recheck"
++        grub_args="--target=$EFI_TARGET --efi-directory=/boot/efi --bootloader-id=hollow_grub --recheck"
+     fi
+     echo "Running grub-install $grub_args $dev..." >$LOG
+     chroot $TARGETDIR grub-install $grub_args $dev >$LOG 2>&1
+@@ -840,7 +1113,6 @@ failed to run grub-mkconfig!\nCheck $LOG for errors." ${MSGBOXSIZE}
+ }
+ 
+ test_network() {
+-    # Reset the global variable to ensure that network is accessible for this test.
+     NETWORK_DONE=
+ 
+     rm -f otime && \
+@@ -880,8 +1152,6 @@ configure_wifi() {
+         DIALOG --msgbox "Invalid AP password." ${MSGBOXSIZE}
+     fi
+ 
+-    # reset the configuration to the default, if necessary
+-    # otherwise backup the configuration
+     if [ -f ${_wpasupconf}.orig ]; then
+         cp -f ${_wpasupconf}.orig ${_wpasupconf}
+     else
+@@ -961,8 +1231,8 @@ configure_net_static() {
+     DIALOG --form "Static IP configuration for $dev:" 0 0 0 \
+         "IP address:" 1 1 "192.168.0.2" 1 21 20 0 \
+         "Gateway:" 2 1 "192.168.0.1" 2 21 20 0 \
+-        "DNS Primary" 3 1 "8.8.8.8" 3 21 20 0 \
+-        "DNS Secondary" 4 1 "8.8.4.4" 4 21 20 0 || return 1
++        "DNS Primary" 3 1 "127.0.0.1" 3 21 20 0 \
++        "DNS Secondary" 4 1 "127.0.0.1" 4 21 20 0 || return 1
+ 
+     set -- $(cat $ANSWER)
+     ip=$1; gw=$2; dns1=$3; dns2=$4
+@@ -972,7 +1242,6 @@ configure_net_static() {
+         DIALOG --msgbox "${BOLD}${RED}ERROR:${RESET} Failed to bring $dev interface." ${MSGBOXSIZE}
+         return 1
+     fi
+-    echo "running: ip addr add $ip dev $dev" >$LOG
+     ip addr add $ip dev $dev >$LOG 2>&1
+     if [ $? -ne 0 ]; then
+         DIALOG --msgbox "${BOLD}${RED}ERROR:${RESET} Failed to set ip to the $dev interface." ${MSGBOXSIZE}
+@@ -1017,7 +1286,6 @@ menu_network() {
+ }
+ 
+ validate_useraccount() {
+-    # don't check that USERNAME has been set because it can be empty
+     local USERLOGIN=$(get_option USERLOGIN)
+     local USERPASSWORD=$(get_option USERPASSWORD)
+     local USERGROUPS=$(get_option USERGROUPS)
+@@ -1076,7 +1344,6 @@ as FAT32, mountpoint /boot/efi and at least with 100MB of size." ${MSGBOXSIZE}
+ create_filesystems() {
+     local mnts dev mntpt fstype fspassno mkfs size rv uuid
+ 
+-    # truncate to avoid doubling up
+     : >"$TARGET_FSTAB"
+ 
+     mnts=$(grep -E '^MOUNTPOINT .*' $CONF_FILE | sort -k 5)
+@@ -1085,7 +1352,6 @@ create_filesystems() {
+         dev=$2; fstype=$3; mntpt="$5"; mkfs=$6
+         shift 6
+ 
+-        # swap partitions
+         if [ "$fstype" = "swap" ]; then
+             swapoff $dev >/dev/null 2>&1
+             if [ "$mkfs" -eq 1 ]; then
+@@ -1102,7 +1368,6 @@ failed to create swap on ${dev}!\ncheck $LOG for errors." ${MSGBOXSIZE}
+ failed to activate swap on $dev!\ncheck $LOG for errors." ${MSGBOXSIZE}
+                 DIE 1
+             fi
+-            # Add entry for target fstab
+             uuid=$(blkid -o value -s UUID "$dev")
+             echo "UUID=$uuid none swap defaults 0 0" >>$TARGET_FSTAB
+             continue
+@@ -1128,7 +1393,6 @@ failed to create filesystem $fstype on $dev!\ncheck $LOG for errors." ${MSGBOXSI
+                 DIE 1
+             fi
+         fi
+-        # Mount rootfs the first one.
+         [ "$mntpt" != "/" ] && continue
+         mkdir -p $TARGETDIR
+         echo "Mounting $dev on $mntpt ($fstype)..." >$LOG
+@@ -1138,7 +1402,6 @@ failed to create filesystem $fstype on $dev!\ncheck $LOG for errors." ${MSGBOXSI
+ failed to mount $dev on ${mntpt}! check $LOG for errors." ${MSGBOXSIZE}
+             DIE 1
+         fi
+-        # Add entry to target fstab
+         uuid=$(blkid -o value -s UUID "$dev")
+         if [ "$fstype" = "f2fs" -o "$fstype" = "btrfs" -o "$fstype" = "xfs" ]; then
+             fspassno=0
+@@ -1148,7 +1411,6 @@ failed to mount $dev on ${mntpt}! check $LOG for errors." ${MSGBOXSIZE}
+         echo "UUID=$uuid $mntpt $fstype defaults 0 $fspassno" >>$TARGET_FSTAB
+     done
+ 
+-    # mount all filesystems in target rootfs
+     mnts=$(grep -E '^MOUNTPOINT .*' $CONF_FILE | sort -k 5)
+     set -- ${mnts}
+     while [ $# -ne 0 ]; do
+@@ -1163,7 +1425,6 @@ failed to mount $dev on ${mntpt}! check $LOG for errors." ${MSGBOXSIZE}
+ failed to mount $dev on $mntpt! check $LOG for errors." ${MSGBOXSIZE}
+             DIE
+         fi
+-        # Add entry to target fstab
+         uuid=$(blkid -o value -s UUID "$dev")
+         if [ "$fstype" = "f2fs" -o "$fstype" = "btrfs" -o "$fstype" = "xfs" ]; then
+             fspassno=0
+@@ -1260,7 +1521,7 @@ install_packages() {
+     _arch=$(xbps-uhelper arch)
+ 
+     stdbuf -oL env XBPS_ARCH=${_arch} \
+-        xbps-install  -r $TARGETDIR -SyU ${_syspkg} ${_grub} 2>&1 | \
++        xbps-install  -r $TARGETDIR -SyU ${_syspkg} ${_grub} cryptsetup 2>&1 | \
+         DIALOG --title "Installing base system packages..." \
+         --programbox 24 80
+     if [ $? -ne 0 ]; then
+@@ -1276,7 +1537,6 @@ install_packages() {
+ 
+ menu_services() {
+     local sv _status _checklist=""
+-    # filter out services that probably shouldn't be messed with
+     local sv_ignore='^(agetty-(tty[1-9]|generic|serial|console)|udevd|sulogin)$'
+     find $TARGETDIR/etc/runit/runsvdir/default -mindepth 1 -maxdepth 1 -xtype d -printf '%f\n' | \
+         grep -Ev "$sv_ignore" | sort -u > "$TARGET_SERVICES"
+@@ -1328,8 +1588,6 @@ configured, please do so before starting the installation.${RESET}" ${MSGBOXSIZE
+         return 1
+     fi
+ 
+-    # Validate filesystems after making sure bootloader is done,
+-    # so that specific checks can be made based on the selection
+     validate_filesystems || return 1
+ 
+     if [ -z "$FILESYSTEMS_DONE" ]; then
+@@ -1338,7 +1596,6 @@ please do so before starting the installation.${RESET}" ${MSGBOXSIZE}
+         return 1
+     fi
+ 
+-    # Validate useraccount. All parameters must be set (name, password, login name, groups).
+     validate_useraccount
+ 
+     if [ -z "$USERACCOUNT_DONE" ]; then
+@@ -1348,13 +1605,27 @@ with the root user in your new system.${RESET}\n\n
+ ${BOLD}Do you want to continue?${RESET}" 10 60 || return
+     fi
+ 
++    local luks_warn=""
++    if [ "$(get_option LUKS_ENABLED)" = "1" ]; then
++        luks_warn="\n${BOLD}${CYAN}LUKS2 encryption will be set up on $(get_option LUKS_DEVICE).${RESET}\n"
++    fi
++
++    local initsys_info
++    initsys_info=$(get_option INITSYSTEM)
++    [ -z "$initsys_info" ] && initsys_info="runit (default)"
++
+     DIALOG --yesno "${BOLD}The following operations will be executed:${RESET}\n\n
++${luks_warn}
++${BOLD}Init system:${RESET} ${initsys_info}\n\n
+ ${BOLD}${TARGETFS}${RESET}\n
+ ${BOLD}${RED}WARNING: data on partitions will be COMPLETELY DESTROYED for new \
+ filesystems.${RESET}\n\n
+-${BOLD}Do you want to continue?${RESET}" 20 80 || return
++${BOLD}Do you want to continue?${RESET}" 22 80 || return
+     unset TARGETFS
+ 
++    # Set up LUKS before creating filesystems
++    setup_luks
++
+     # Create and mount filesystems
+     create_filesystems
+ 
+@@ -1365,30 +1636,38 @@ Root partition not empty! Aborting..." ${MSGBOXSIZE}
+     fi
+ 
+     SOURCE_DONE="$(get_option SOURCE)"
+-    # If source not set use defaults.
+     if [ "$(get_option SOURCE)" = "local" -o -z "$SOURCE_DONE" ]; then
+         copy_rootfs
+         . /etc/default/live.conf
+         rm -f $TARGETDIR/etc/motd
+         rm -f $TARGETDIR/etc/issue
+         rm -f $TARGETDIR/usr/sbin/void-installer
+-        # Remove modified sddm.conf to let sddm use the defaults.
+         rm -f $TARGETDIR/etc/sddm.conf
+-        # Remove live user.
+         echo "Removing $USERNAME live user from targetdir ..." >$LOG
+         chroot $TARGETDIR userdel -r $USERNAME >$LOG 2>&1
+         rm -f $TARGETDIR/etc/sudoers.d/99-void-live
+         sed -i "s,GETTY_ARGS=\"--noclear -a $USERNAME\",GETTY_ARGS=\"--noclear\",g" $TARGETDIR/etc/sv/agetty-tty1/conf
+         TITLE="Check $LOG for details ..."
++
++        # Install cryptsetup in target if LUKS is enabled
++        if [ "$(get_option LUKS_ENABLED)" = "1" ]; then
++            INFOBOX "Installing cryptsetup in target..." 4 60
++            xbps-install -r $TARGETDIR -Sy cryptsetup >$LOG 2>&1 || true
++        fi
++
++        # Configure LUKS initramfs hooks before rebuilding
++        configure_luks_initramfs
++
++        # Configure init system
++        configure_initsystem
++
+         INFOBOX "Rebuilding initramfs for target ..." 4 60
+         echo "Rebuilding initramfs for target ..." >$LOG
+-        # mount required fs
+         mount_filesystems
+-        chroot $TARGETDIR dracut --no-hostonly --add-drivers "ahci" --force >>$LOG 2>&1
++        chroot $TARGETDIR dracut --no-hostonly --add-drivers "ahci dm-crypt" --force >>$LOG 2>&1
+         INFOBOX "Removing temporary packages from target ..." 4 60
+         echo "Removing temporary packages from target ..." >$LOG
+         TO_REMOVE="dialog xtools-minimal xmirror"
+-        # only remove espeakup and brltty if it wasn't enabled in the live environment
+         if ! [ -e "/var/service/espeakup" ]; then
+             TO_REMOVE+=" espeakup"
+         fi
+@@ -1398,27 +1677,22 @@ Root partition not empty! Aborting..." ${MSGBOXSIZE}
+         if [ "$(get_option BOOTLOADER)" = none ]; then
+             TO_REMOVE+=" grub-x86_64-efi grub-i386-efi grub"
+         fi
+-        # uninstall separately to minimise errors
+         for pkg in $TO_REMOVE; do
+             xbps-remove -r $TARGETDIR -Ry "$pkg" >>$LOG 2>&1
+         done
+         rmdir $TARGETDIR/mnt/target
+     else
+-        # mount required fs
+         mount_filesystems
+-        # network install, use packages.
+         install_packages
++        configure_luks_initramfs
++        configure_initsystem
+     fi
+ 
+     INFOBOX "Applying installer settings..." 4 60
+ 
+-    # copy target fstab.
+     install -Dm644 $TARGET_FSTAB $TARGETDIR/etc/fstab
+-    # Mount /tmp as tmpfs.
+     echo "tmpfs /tmp tmpfs defaults,nosuid,nodev 0 0" >> $TARGETDIR/etc/fstab
+ 
+-
+-    # set up keymap, locale, timezone, hostname, root passwd and user account.
+     set_keymap
+     set_locale
+     set_timezone
+@@ -1426,17 +1700,14 @@ Root partition not empty! Aborting..." ${MSGBOXSIZE}
+     set_rootpassword
+     set_useraccount
+ 
+-    # Copy /etc/skel files for root.
+     cp $TARGETDIR/etc/skel/.[bix]* $TARGETDIR/root
+ 
+     NETWORK_DONE="$(get_option NETWORK)"
+-    # network settings for target
+     if [ -n "$NETWORK_DONE" ]; then
+         local net="$(get_option NETWORK)"
+         set -- ${net}
+         local _dev="$1" _type="$2" _ip="$3" _gw="$4" _dns1="$5" _dns2="$6"
+         if [ -z "$_type" ]; then
+-            # network type empty??!!!
+             :
+         elif [ "$_type" = "dhcp" ]; then
+             if $(echo $_dev|egrep -q "^wl.*" 2>/dev/null); then
+@@ -1445,9 +1716,8 @@ Root partition not empty! Aborting..." ${MSGBOXSIZE}
+             fi
+             enable_service dhcpcd
+         elif [ -n "$_dev" -a "$_type" = "static" ]; then
+-            # static IP through dhcpcd.
+             mv $TARGETDIR/etc/dhcpcd.conf $TARGETDIR/etc/dhcpcd.conf.orig
+-            echo "# Static IP configuration set by the void-installer for $_dev." \
++            echo "# Static IP configuration set by the hollow-installer for $_dev." \
+                 >$TARGETDIR/etc/dhcpcd.conf
+             echo "interface $_dev" >>$TARGETDIR/etc/dhcpcd.conf
+             echo "static ip_address=$_ip" >>$TARGETDIR/etc/dhcpcd.conf
+@@ -1460,39 +1730,31 @@ Root partition not empty! Aborting..." ${MSGBOXSIZE}
+     if [ -d $TARGETDIR/etc/sudoers.d ]; then
+         USERLOGIN="$(get_option USERLOGIN)"
+         if [ -z "$(echo $(get_option USERGROUPS) | grep -w wheel)" -a -n "$USERLOGIN" ]; then
+-            # enable sudo for primary user USERLOGIN who is not member of wheel
+             echo "# Enable sudo for login '$USERLOGIN'" > "$TARGETDIR/etc/sudoers.d/$USERLOGIN"
+             echo "$USERLOGIN ALL=(ALL:ALL) ALL" >> "$TARGETDIR/etc/sudoers.d/$USERLOGIN"
+         else
+-            # enable the sudoers entry for members of group wheel
+             echo "%wheel ALL=(ALL:ALL) ALL" > "$TARGETDIR/etc/sudoers.d/wheel"
+         fi
+         unset USERLOGIN
+     fi
+ 
+-    # clean up polkit rule - it's only useful in live systems
+     rm -f $TARGETDIR/etc/polkit-1/rules.d/void-live.rules
+ 
+-    # enable text console for grub if chosen
+     if [ "$(get_option TEXTCONSOLE)" = "1" ]; then
+         sed -i $TARGETDIR/etc/default/grub \
+             -e 's|#\(GRUB_TERMINAL_INPUT\).*|\1=console|' \
+             -e 's|#\(GRUB_TERMINAL_OUTPUT\).*|\1=console|'
+     fi
+ 
+-    # install bootloader.
+     set_bootloader
+ 
+-    # menu for enabling services
+     menu_services
+ 
+     sync && sync && sync
+ 
+-    # unmount all filesystems.
+     umount_filesystems
+ 
+-    # installed successfully.
+-    DIALOG --yesno "${BOLD}Void Linux has been installed successfully!${RESET}\n
++    DIALOG --yesno "${BOLD}Hollow Linux has been installed successfully!${RESET}\n
+ Do you want to reboot the system?" ${YESNOSIZE}
+     if [ $? -eq 0 ]; then
+         shutdown -r now
+@@ -1536,69 +1798,75 @@ menu() {
+         AFTER_HOSTNAME="Timezone"
+         DIALOG --default-item $DEFITEM \
+             --extra-button --extra-label "Settings" \
+-            --title " Void Linux installation menu " \
+-            --menu "$MENULABEL" 10 70 0 \
+-            "Keyboard" "Set system keyboard" \
+-            "Network" "Set up the network" \
+-            "Source" "Set source installation" \
+-            "Mirror" "Select XBPS mirror" \
+-            "Hostname" "Set system hostname" \
+-            "Timezone" "Set system time zone" \
++            --title " Hollow Linux installation menu " \
++            --menu "$MENULABEL" 14 70 0 \
++            "Keyboard"   "Set system keyboard" \
++            "Network"    "Set up the network" \
++            "Source"     "Set source installation" \
++            "Mirror"     "Select XBPS mirror" \
++            "Hostname"   "Set system hostname" \
++            "Timezone"   "Set system time zone" \
+             "RootPassword" "Set system root password" \
+             "UserAccount" "Set primary user name and password" \
+             "BootLoader" "Set disk to install bootloader" \
+-            "Partition" "Partition disk(s)" \
++            "Encryption" "Configure LUKS2 full disk encryption" \
++            "InitSystem" "Choose init system (runit/dinit/s6/openrc)" \
++            "Partition"  "Partition disk(s)" \
+             "Filesystems" "Configure filesystems and mount points" \
+-            "Install" "Start installation with saved settings" \
+-            "Exit" "Exit installation"
++            "Install"    "Start installation with saved settings" \
++            "Exit"       "Exit installation"
+     else
+         AFTER_HOSTNAME="Locale"
+         DIALOG --default-item $DEFITEM \
+             --extra-button --extra-label "Settings" \
+-            --title " Void Linux installation menu " \
+-            --menu "$MENULABEL" 10 70 0 \
+-            "Keyboard" "Set system keyboard" \
+-            "Network" "Set up the network" \
+-            "Source" "Set source installation" \
+-            "Mirror" "Select XBPS mirror" \
+-            "Hostname" "Set system hostname" \
+-            "Locale" "Set system locale" \
+-            "Timezone" "Set system time zone" \
++            --title " Hollow Linux installation menu " \
++            --menu "$MENULABEL" 14 70 0 \
++            "Keyboard"   "Set system keyboard" \
++            "Network"    "Set up the network" \
++            "Source"     "Set source installation" \
++            "Mirror"     "Select XBPS mirror" \
++            "Hostname"   "Set system hostname" \
++            "Locale"     "Set system locale" \
++            "Timezone"   "Set system time zone" \
+             "RootPassword" "Set system root password" \
+             "UserAccount" "Set primary user name and password" \
+             "BootLoader" "Set disk to install bootloader" \
+-            "Partition" "Partition disk(s)" \
++            "Encryption" "Configure LUKS2 full disk encryption" \
++            "InitSystem" "Choose init system (runit/dinit/s6/openrc)" \
++            "Partition"  "Partition disk(s)" \
+             "Filesystems" "Configure filesystems and mount points" \
+-            "Install" "Start installation with saved settings" \
+-            "Exit" "Exit installation"
++            "Install"    "Start installation with saved settings" \
++            "Exit"       "Exit installation"
+     fi
+ 
+     if [ $? -eq 3 ]; then
+-        # Show settings
+         cp $CONF_FILE /tmp/conf_hidden.$$;
+         sed -i "s/^ROOTPASSWORD .*/ROOTPASSWORD <-hidden->/" /tmp/conf_hidden.$$
+         sed -i "s/^USERPASSWORD .*/USERPASSWORD <-hidden->/" /tmp/conf_hidden.$$
++        sed -i "s/^LUKS_PASSPHRASE .*/LUKS_PASSPHRASE <-hidden->/" /tmp/conf_hidden.$$
+         DIALOG --title "Saved settings for installation" --textbox /tmp/conf_hidden.$$ 14 60
+         rm /tmp/conf_hidden.$$
+         return
+     fi
+ 
+     case $(cat $ANSWER) in
+-        "Keyboard") menu_keymap && [ -n "$KEYBOARD_DONE" ] && DEFITEM="Network";;
+-        "Network") menu_network && [ -n "$NETWORK_DONE" ] && DEFITEM="Source";;
+-        "Source") menu_source && [ -n "$SOURCE_DONE" ] && DEFITEM="Mirror";;
+-        "Mirror") menu_mirror && [ -n "$MIRROR_DONE" ] && DEFITEM="Hostname";;
+-        "Hostname") menu_hostname && [ -n "$HOSTNAME_DONE" ] && DEFITEM="$AFTER_HOSTNAME";;
+-        "Locale") menu_locale && [ -n "$LOCALE_DONE" ] && DEFITEM="Timezone";;
+-        "Timezone") menu_timezone && [ -n "$TIMEZONE_DONE" ] && DEFITEM="RootPassword";;
++        "Keyboard")   menu_keymap && [ -n "$KEYBOARD_DONE" ] && DEFITEM="Network";;
++        "Network")    menu_network && [ -n "$NETWORK_DONE" ] && DEFITEM="Source";;
++        "Source")     menu_source && [ -n "$SOURCE_DONE" ] && DEFITEM="Mirror";;
++        "Mirror")     menu_mirror && [ -n "$MIRROR_DONE" ] && DEFITEM="Hostname";;
++        "Hostname")   menu_hostname && [ -n "$HOSTNAME_DONE" ] && DEFITEM="$AFTER_HOSTNAME";;
++        "Locale")     menu_locale && [ -n "$LOCALE_DONE" ] && DEFITEM="Timezone";;
++        "Timezone")   menu_timezone && [ -n "$TIMEZONE_DONE" ] && DEFITEM="RootPassword";;
+         "RootPassword") menu_rootpassword && [ -n "$ROOTPASSWORD_DONE" ] && DEFITEM="UserAccount";;
+         "UserAccount") menu_useraccount && [ -n "$USERLOGIN_DONE" ] && [ -n "$USERPASSWORD_DONE" ] \
+                && DEFITEM="BootLoader";;
+-        "BootLoader") menu_bootloader && [ -n "$BOOTLOADER_DONE" ] && DEFITEM="Partition";;
+-        "Partition") menu_partitions && [ -n "$PARTITIONS_DONE" ] && DEFITEM="Filesystems";;
++        "BootLoader") menu_bootloader && [ -n "$BOOTLOADER_DONE" ] && DEFITEM="Encryption";;
++        "Encryption") menu_luks && [ -n "$LUKS_DONE" ] && DEFITEM="InitSystem";;
++        "InitSystem") menu_initsystem && [ -n "$INITSYSTEM_DONE" ] && DEFITEM="Partition";;
++        "Partition")  menu_partitions && [ -n "$PARTITIONS_DONE" ] && DEFITEM="Filesystems";;
+         "Filesystems") menu_filesystems && [ -n "$FILESYSTEMS_DONE" ] && DEFITEM="Install";;
+-        "Install") menu_install;;
+-        "Exit") DIE;;
++        "Install")    menu_install;;
++        "Exit")       DIE;;
+         *) DIALOG --yesno "Abort Installation?" ${YESNOSIZE} && DIE
+     esac
+ }
+@@ -1608,8 +1876,13 @@ if ! command -v dialog >/dev/null; then
+     exit 1
+ fi
+ 
++if ! command -v cryptsetup >/dev/null; then
++    echo "ERROR: missing cryptsetup, exiting..."
++    exit 1
++fi
++
+ if [ "$(id -u)" != "0" ]; then
+-   echo "void-installer must run as root" 1>&2
++   echo "hollow-installer must run as root" 1>&2
+    exit 1
+ fi
+ 
+@@ -1617,12 +1890,9 @@ fi
+ # main()
+ #
+ DIALOG --title "${BOLD}${RED} Enter the void ... ${RESET}" --msgbox "\n
+-Welcome to the Void Linux installation. A simple and minimal \
+-Linux distribution made from scratch and built from the source package tree \
+-available for XBPS, a new alternative binary package system.\n\n
+-The installation should be pretty straightforward. If you are in trouble \
+-please join us at ${BOLD}#voidlinux${RESET} on ${BOLD}irc.libera.chat${RESET}.\n\n
+-${BOLD}https://www.voidlinux.org${RESET}\n\n" 16 80
++Welcome to ${BOLD}Hollow Linux${RESET}.\n\n
++If nobody saw you, were you ever really there?\n\n
++${BOLD}https://lunae.pw/hollow${RESET}\n\n" 12 70
+ 
+ while true; do
+     menu
+diff --git a/isolinux/isolinux.cfg.in b/isolinux/isolinux.cfg.in
+index 6094bd5..5907f5b 100644
+--- a/isolinux/isolinux.cfg.in
++++ b/isolinux/isolinux.cfg.in
+@@ -23,32 +23,32 @@ MENU COLOR sel          * #ffffffff #FF5255FF *
+ LABEL linux
+ MENU LABEL @@BOOT_TITLE@@ @@KERNVER@@ @@ARCH@@
+ KERNEL /boot/vmlinuz
+-APPEND initrd=/boot/initrd root=live:CDLABEL=VOID_LIVE init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 vconsole.unicode=1 vconsole.keymap=@@KEYMAP@@ locale.LANG=@@LOCALE@@ @@BOOT_CMDLINE@@
++APPEND initrd=/boot/initrd root=live:CDLABEL=HOLLOW_LIVE init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 vconsole.unicode=1 vconsole.keymap=@@KEYMAP@@ locale.LANG=@@LOCALE@@ @@BOOT_CMDLINE@@
+ 
+ LABEL linuxram
+ MENU LABEL @@BOOT_TITLE@@ @@KERNVER@@ @@ARCH@@ (RAM)
+ KERNEL /boot/vmlinuz
+-APPEND initrd=/boot/initrd root=live:CDLABEL=VOID_LIVE init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 vconsole.unicode=1 vconsole.keymap=@@KEYMAP@@ locale.LANG=@@LOCALE@@ @@BOOT_CMDLINE@@ rd.live.ram
++APPEND initrd=/boot/initrd root=live:CDLABEL=HOLLOW_LIVE init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 vconsole.unicode=1 vconsole.keymap=@@KEYMAP@@ locale.LANG=@@LOCALE@@ @@BOOT_CMDLINE@@ rd.live.ram
+ 
+ LABEL linuxnogfx
+ MENU LABEL @@BOOT_TITLE@@ @@KERNVER@@ @@ARCH@@ (graphics disabled)
+ KERNEL /boot/vmlinuz
+-APPEND initrd=/boot/initrd root=live:CDLABEL=VOID_LIVE init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 vconsole.unicode=1 vconsole.keymap=@@KEYMAP@@ locale.LANG=@@LOCALE@@ @@BOOT_CMDLINE@@ nomodeset
++APPEND initrd=/boot/initrd root=live:CDLABEL=HOLLOW_LIVE init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 vconsole.unicode=1 vconsole.keymap=@@KEYMAP@@ locale.LANG=@@LOCALE@@ @@BOOT_CMDLINE@@ nomodeset
+ 
+ LABEL linuxa11y
+ MENU LABEL @@BOOT_TITLE@@ @@KERNVER@@ @@ARCH@@ with ^speech
+ KERNEL /boot/vmlinuz
+-APPEND initrd=/boot/initrd root=live:CDLABEL=VOID_LIVE init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 vconsole.unicode=1 vconsole.keymap=@@KEYMAP@@ locale.LANG=@@LOCALE@@ @@BOOT_CMDLINE@@ live.accessibility live.autologin
++APPEND initrd=/boot/initrd root=live:CDLABEL=HOLLOW_LIVE init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 vconsole.unicode=1 vconsole.keymap=@@KEYMAP@@ locale.LANG=@@LOCALE@@ @@BOOT_CMDLINE@@ live.accessibility live.autologin
+ 
+ LABEL linuxa11yram
+ MENU LABEL @@BOOT_TITLE@@ @@KERNVER@@ @@ARCH@@ with speech (^RAM)
+ KERNEL /boot/vmlinuz
+-APPEND initrd=/boot/initrd root=live:CDLABEL=VOID_LIVE init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 vconsole.unicode=1 vconsole.keymap=@@KEYMAP@@ locale.LANG=@@LOCALE@@ @@BOOT_CMDLINE@@ live.accessibility live.autologin rd.live.ram
++APPEND initrd=/boot/initrd root=live:CDLABEL=HOLLOW_LIVE init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 vconsole.unicode=1 vconsole.keymap=@@KEYMAP@@ locale.LANG=@@LOCALE@@ @@BOOT_CMDLINE@@ live.accessibility live.autologin rd.live.ram
+ 
+ LABEL linuxa11ynogfx
+ MENU LABEL @@BOOT_TITLE@@ @@KERNVER@@ @@ARCH@@ with speech (^graphics disabled)
+ KERNEL /boot/vmlinuz
+-APPEND initrd=/boot/initrd root=live:CDLABEL=VOID_LIVE init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 vconsole.unicode=1 vconsole.keymap=@@KEYMAP@@ locale.LANG=@@LOCALE@@ @@BOOT_CMDLINE@@ live.accessibility live.autologin nomodeset
++APPEND initrd=/boot/initrd root=live:CDLABEL=HOLLOW_LIVE init=/sbin/init ro rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 vconsole.unicode=1 vconsole.keymap=@@KEYMAP@@ locale.LANG=@@LOCALE@@ @@BOOT_CMDLINE@@ live.accessibility live.autologin nomodeset
+ 
+ LABEL c
+ MENU LABEL Boot first HD found by BIOS
+diff --git a/mklive.sh b/mklive.sh
+index e4098b3..cd68c8f 100755
+--- a/mklive.sh
++++ b/mklive.sh
+@@ -51,12 +51,13 @@ mount_pseudofs() {
+     for f in sys dev proc; do
+         mkdir -p "$ROOTFS"/$f
+         mount --rbind /$f "$ROOTFS"/$f
++        mount --make-rslave "$ROOTFS"/$f
+     done
+ }
+ 
+ umount_pseudofs() {
+ 	for f in sys dev proc; do
+-		if [ -d "$ROOTFS/$f" ] && ! umount -R -f "$ROOTFS/$f"; then
++		if [ -d "$ROOTFS/$f" ] && ! umount -R -f -l "$ROOTFS/$f"; then
+ 			info_msg "ERROR: failed to unmount $ROOTFS/$f/"
+ 			return 1
+ 		fi
+@@ -219,7 +220,7 @@ generate_initramfs() {
+ 
+     copy_dracut_files "$ROOTFS"
+     copy_autoinstaller_files "$ROOTFS"
+-    chroot "$ROOTFS" env -i /usr/bin/dracut -N --"${INITRAMFS_COMPRESSION}" \
++    chroot "$ROOTFS" env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin /usr/bin/dracut -N --"${INITRAMFS_COMPRESSION}" \
+         --add-drivers "ahci" --force-add "vmklive autoinstaller" --omit systemd "/boot/initrd" $KERNELVERSION
+     [ $? -ne 0 ] && die "Failed to generate the initramfs"
+ 
+@@ -281,7 +282,7 @@ generate_isolinux_boot() {
+ generate_grub_efi_boot() {
+     cp -f grub/grub.cfg "$GRUB_DIR"
+     cp -f "${SPLASH_IMAGE}" "$ISOLINUX_DIR"
+-    cp -f grub/grub_void.cfg.pre "$GRUB_DIR"/grub_void.cfg
++    cp -f grub/grub_hollow.cfg.pre "$GRUB_DIR"/grub_hollow.cfg
+ 
+     case "$TARGET_ARCH" in
+         i686*|x86_64*) KERNEL_IMG=vmlinuz; WANT_MEMTEST=yes ;;
+@@ -290,19 +291,19 @@ generate_grub_efi_boot() {
+ 
+     write_entry() {
+         local entrytitle="$1" id="$2" cmdline="$3" dtb="$4" hotkey="$5"
+-        cat << EOF >> "$GRUB_DIR"/grub_void.cfg
++        cat << EOF >> "$GRUB_DIR"/grub_hollow.cfg
+ menuentry "${entrytitle}" --id "${id}" ${hotkey:+--hotkey $hotkey} {
+     set gfxpayload="keep"
+-    linux (\${voidlive})/boot/${KERNEL_IMG} \\
+-        root=live:CDLABEL=VOID_LIVE ro init=/sbin/init \\
++    linux (\${hollowlive})/boot/${KERNEL_IMG} \\
++        root=live:CDLABEL=HOLLOW_LIVE ro init=/usr/bin/runit-init \\
+         rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 gpt add_efi_memmap \\
+         vconsole.unicode=1 vconsole.keymap=${KEYMAP} locale.LANG=${LOCALE} ${cmdline}
+-    initrd (\${voidlive})/boot/initrd
++    initrd (\${hollowlive})/boot/initrd
+ EOF
+         if [ -n "${dtb}" ]; then
+-            printf '    devicetree (${voidlive})/boot/dtbs/%s\n' "${dtb}" >> "$GRUB_DIR"/grub_void.cfg
++            printf '    devicetree (${hollowlive})/boot/dtbs/%s\n' "${dtb}" >> "$GRUB_DIR"/grub_hollow.cfg
+         fi
+-        printf '}\n' >> "$GRUB_DIR"/grub_void.cfg
++        printf '}\n' >> "$GRUB_DIR"/grub_hollow.cfg
+     }
+ 
+     write_entries() {
+@@ -337,29 +338,29 @@ EOF
+             fi
+ 
+             printf 'submenu "%s" --id platform-%s {\n' \
+-                "${BOOT_TITLE} for ${PLATFORM_NAME:-$platform} >" "${platform}" >> "$GRUB_DIR"/grub_void.cfg
++                "${BOOT_TITLE} for ${PLATFORM_NAME:-$platform} >" "${platform}" >> "$GRUB_DIR"/grub_hollow.cfg
+             write_entries "for ${PLATFORM_NAME:-$platform} " "-$platform" "$PLATFORM_CMDLINE" "${PLATFORM_DTB}"
+-            printf '}\n' >> "$GRUB_DIR"/grub_void.cfg
++            printf '}\n' >> "$GRUB_DIR"/grub_hollow.cfg
+         )
+     done
+ 
+     if [ "$WANT_MEMTEST" = yes ]; then
+-        cat << 'EOF' >> "$GRUB_DIR"/grub_void.cfg
++        cat << 'EOF' >> "$GRUB_DIR"/grub_hollow.cfg
+     if [ "${grub_platform}" == "efi" ]; then
+         menuentry "Run Memtest86+ (RAM test)" --id memtest {
+             set gfxpayload="keep"
+-            linux (${voidlive})/boot/memtest.efi
++            linux (${hollowlive})/boot/memtest.efi
+         }
+     else
+         menuentry "Run Memtest86+ (RAM test)" --id memtest {
+             set gfxpayload="keep"
+-            linux (${voidlive})/boot/memtest.bin
++            linux (${hollowlive})/boot/memtest.bin
+         }
+     fi
+ EOF
+     fi
+ 
+-    cat << 'EOF' >> "$GRUB_DIR"/grub_void.cfg
++    cat << 'EOF' >> "$GRUB_DIR"/grub_hollow.cfg
+ if [ "${grub_platform}" == "efi" ]; then
+     menuentry 'UEFI Firmware Settings' --hotkey f --id uefifw {
+         fwsetup
+@@ -376,9 +377,9 @@ menuentry "System shutdown" --hotkey p --id poweroff {
+     halt
+ }
+ EOF
+-    cat grub/grub_void.cfg.post >> "$GRUB_DIR"/grub_void.cfg
++    cat grub/grub_hollow.cfg.post >> "$GRUB_DIR"/grub_hollow.cfg
+ 
+-    sed -i -e "s|@@SPLASHIMAGE@@|$(basename "${SPLASH_IMAGE}")|" "$GRUB_DIR"/grub_void.cfg
++    sed -i -e "s|@@SPLASHIMAGE@@|$(basename "${SPLASH_IMAGE}")|" "$GRUB_DIR"/grub_hollow.cfg
+ 
+     mkdir -p "$GRUB_DIR"/fonts
+ 
+@@ -396,7 +397,9 @@ EOF
+ 
+ 	build_grub_image() {
+ 		local GRUB_ARCH="$1" EFI_ARCH="$2"
+-		xbps-uchroot "$VOIDTARGETDIR" grub-mkstandalone -- \
++		# TMPDIR=/mnt/build (set by build-hollow.sh) does not exist inside the chroot
++		mkdir -p "$VOIDTARGETDIR/tmp"
++		TMPDIR=/tmp xbps-uchroot "$VOIDTARGETDIR" grub-mkstandalone -- \
+ 			 --directory="/usr/lib/grub/${GRUB_ARCH}-efi" \
+ 			 --format="${GRUB_ARCH}-efi" \
+ 			 --output="/tmp/boot${EFI_ARCH,,}.efi" \
+@@ -436,13 +439,15 @@ generate_squashfs() {
+ 
+     # Find out required size for the rootfs and create an ext3fs image off it.
+     ROOTFS_SIZE=$(du --apparent-size -sm "$ROOTFS"|awk '{print $1}')
++    echo "DEBUG: ROOTFS_SIZE=$ROOTFS_SIZE  ROOTFS=$ROOTFS"
+     mkdir -p "$BUILDDIR/tmp/LiveOS"
+     truncate -s "$((ROOTFS_SIZE+ROOTFS_SIZE))M" \
+-	    "$BUILDDIR"/tmp/LiveOS/ext3fs.img >/dev/null 2>&1
++	    "$BUILDDIR"/tmp/LiveOS/rootfs.img 
+     mkdir -p "$BUILDDIR/tmp-rootfs"
+-    mkfs.ext3 -F -m1 "$BUILDDIR/tmp/LiveOS/ext3fs.img" >/dev/null 2>&1
+-    mount -o loop "$BUILDDIR/tmp/LiveOS/ext3fs.img" "$BUILDDIR/tmp-rootfs"
++    mkfs.ext4 -O ^has_journal -F -m1 "$BUILDDIR/tmp/LiveOS/rootfs.img" 
++    mount -o loop "$BUILDDIR/tmp/LiveOS/rootfs.img" "$BUILDDIR/tmp-rootfs" || die "Failed to mount rootfs.img"
+     cp -a "$ROOTFS"/* "$BUILDDIR"/tmp-rootfs/
++    echo "DEBUG: cp exit=$?  rootfs file count: $(find "$ROOTFS" | wc -l)  tmp-rootfs file count: $(find "$BUILDDIR/tmp-rootfs" | wc -l)"
+     umount -f "$BUILDDIR/tmp-rootfs"
+     mkdir -p "$IMAGEDIR/LiveOS"
+ 
+@@ -459,7 +464,7 @@ generate_iso_image() {
+     XORRISO_ARGS=(
+         -iso-level 3 -rock -joliet -joliet-long -max-iso9660-filenames -omit-period
+         -omit-version-number -relaxed-filenames -allow-lowercase
+-        -volid VOID_LIVE
++        -volid HOLLOW_LIVE
+     )
+ 
+     if [ "$IMAGE_TYPE" = hybrid ]; then
+@@ -644,6 +649,12 @@ case "$LINUX_VERSION" in
+         IGNORE_PKGS+=(linux)
+         PACKAGE_LIST+=(linux-asahi linux-base)
+         ;;
++    linux-hollow)
++        # hollow's own kernel (local repo): meta package linux-hollow -> linux6.18-hollow
++        IGNORE_PKGS+=(linux)
++        PACKAGE_LIST+=(linux-hollow linux-base)
++        LINUX_VERSION=linux6.18-hollow
++        ;;
+     linux)
+         PACKAGE_LIST+=(linux)
+         LINUX_VERSION="$(XBPS_ARCH=$TARGET_ARCH $XBPS_QUERY_CMD -r "$ROOTFS" ${XBPS_REPOSITORY:=-R} -x linux | grep 'linux[0-9._]\+')"
+@@ -661,6 +672,13 @@ if [ "$LINUX_VERSION" = linux-asahi ]; then
+     KERNELVERSION="${KERNELVERSION%%_*}-asahi_${KERNELVERSION##*_}"
+ fi
+ 
++if [ "$LINUX_VERSION" = linux6.18-hollow ]; then
++    # hollow's kernel release (6.18.62-hollow1.0) is not the xbps pkgver (6.18.62_N):
++    # read it from the package's /boot/vmlinuz-<release>
++    KERNELVERSION="$(XBPS_ARCH=$TARGET_ARCH $XBPS_QUERY_CMD -r "$ROOTFS" ${XBPS_REPOSITORY:=-R} -f "$LINUX_VERSION" | sed -n 's|^/boot/vmlinuz-||p' | head -n1)"
++    [ -n "$KERNELVERSION" ] || die "Failed to find hollow kernel release"
++fi
++
+ if [ "$?" -ne "0" ]; then
+     die "Failed to find kernel package version"
+ fi
+@@ -685,7 +703,7 @@ fi
+ print_step "Installing void pkgs into the rootfs: ${PACKAGE_LIST[*]} ..."
+ install_packages
+ 
+-: ${DEFAULT_SERVICE_LIST:=agetty-tty1 agetty-tty2 agetty-tty3 agetty-tty4 agetty-tty5 agetty-tty6 udevd}
++: ${DEFAULT_SERVICE_LIST:=udevd}
+ print_step "Enabling services: ${SERVICE_LIST} ..."
+ enable_services ${DEFAULT_SERVICE_LIST} ${SERVICE_LIST}
+ 

@@ -1,0 +1,312 @@
+diff --git a/plugins/systray/sn-button.c b/plugins/systray/sn-button.c
+index 79e5b1c..a76ee7a 100644
+--- a/plugins/systray/sn-button.c
++++ b/plugins/systray/sn-button.c
+@@ -26,6 +26,10 @@
+ #include "common/panel-private.h"
+ #include "libxfce4panel/libxfce4panel.h"
+ 
++#include <errno.h>
++#include <signal.h>
++#include <unistd.h>
++
+ 
+ 
+ static void
+@@ -50,6 +54,10 @@ static void
+ sn_button_menu_changed (GtkWidget *widget,
+                         SnItem *item);
+ 
++static void
++sn_button_force_quit_activate (GtkMenuItem *menuitem,
++                               SnButton *button);
++
+ static gboolean
+ sn_button_query_tooltip (GtkWidget *widget,
+                          gint x,
+@@ -437,14 +445,61 @@ sn_button_menu_changed (GtkWidget *widget,
+   button->menu_only = sn_item_is_menu_only (item);
+   button->menu = sn_item_get_menu (item);
+ 
+-  if (button->menu != NULL)
++  /* hollow: every tray icon gets a right-click "Force quit" entry, even
++   * ones that expose no app menu of their own -- fall back to a bare
++   * menu so the button-press handler always has something to pop up */
++  if (button->menu == NULL)
++    {
++      button->menu = gtk_menu_new ();
++    }
++
++  if (g_object_get_data (G_OBJECT (button->menu), "hollow-force-quit-added") == NULL)
++    {
++      GtkWidget *force_quit_item;
++
++      if (sn_container_has_children (button->menu))
++        {
++          GtkWidget *separator = gtk_separator_menu_item_new ();
++          gtk_menu_shell_append (GTK_MENU_SHELL (button->menu), separator);
++          gtk_widget_show (separator);
++        }
++
++      force_quit_item = gtk_menu_item_new_with_label (_("Force quit"));
++      g_signal_connect (force_quit_item, "activate",
++                        G_CALLBACK (sn_button_force_quit_activate), button);
++      gtk_menu_shell_append (GTK_MENU_SHELL (button->menu), force_quit_item);
++      gtk_widget_show (force_quit_item);
++
++      g_object_set_data (G_OBJECT (button->menu), "hollow-force-quit-added", GINT_TO_POINTER (1));
++    }
++
++  gtk_menu_attach_to_widget (GTK_MENU (button->menu), GTK_WIDGET (button), NULL);
++  /* restore menu position to its corner if size was changed */
++  button->menu_size_allocate_handler =
++    g_signal_connect_swapped (button->menu, "size-allocate",
++                              G_CALLBACK (sn_button_menu_size_changed), button);
++}
++
++
++
++static void
++sn_button_force_quit_activate (GtkMenuItem *menuitem,
++                               SnButton *button)
++{
++  GPid pid;
++
++  pid = sn_item_get_pid (button->item);
++
++  if (pid <= 0)
+     {
+-      gtk_menu_attach_to_widget (GTK_MENU (button->menu), GTK_WIDGET (button), NULL);
+-      /* restore menu position to its corner if size was changed */
+-      button->menu_size_allocate_handler =
+-        g_signal_connect_swapped (button->menu, "size-allocate",
+-                                  G_CALLBACK (sn_button_menu_size_changed), button);
++      g_warning ("Couldn't resolve a pid for %s, not force-quitting",
++                sn_button_get_name (button));
++      return;
+     }
++
++  /* equivalent to `kill -9 PID` -- untrappable, immediate */
++  if (kill (pid, SIGKILL) != 0)
++    g_warning ("Failed to force-quit pid %d: %s", (gint) pid, g_strerror (errno));
+ }
+ 
+ 
+diff --git a/plugins/systray/sn-config.c b/plugins/systray/sn-config.c
+index 56326b2..4f6a2a1 100644
+--- a/plugins/systray/sn-config.c
++++ b/plugins/systray/sn-config.c
+@@ -54,6 +54,7 @@ struct _SnConfig
+ 
+   gint icon_size;
+   gboolean single_row;
++  gint icons_per_row;
+   gboolean square_icons;
+   gboolean symbolic_icons;
+   gboolean menu_is_primary;
+@@ -78,6 +79,7 @@ enum
+   PROP_0,
+   PROP_ICON_SIZE,
+   PROP_SINGLE_ROW,
++  PROP_ICONS_PER_ROW,
+   PROP_SQUARE_ICONS,
+   PROP_SYMBOLIC_ICONS,
+   PROP_MENU_IS_PRIMARY,
+@@ -124,6 +126,12 @@ sn_config_class_init (SnConfigClass *klass)
+                                                          DEFAULT_SINGLE_ROW,
+                                                          G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS));
+ 
++  g_object_class_install_property (object_class,
++                                   PROP_ICONS_PER_ROW,
++                                   g_param_spec_int ("icons-per-row", NULL, NULL,
++                                                     0, 32, DEFAULT_ICONS_PER_ROW,
++                                                     G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS));
++
+   g_object_class_install_property (object_class,
+                                    PROP_SQUARE_ICONS,
+                                    g_param_spec_boolean ("square-icons", NULL, NULL,
+@@ -219,6 +227,7 @@ sn_config_init (SnConfig *config)
+ {
+   config->icon_size = DEFAULT_ICON_SIZE;
+   config->single_row = DEFAULT_SINGLE_ROW;
++  config->icons_per_row = DEFAULT_ICONS_PER_ROW;
+   config->square_icons = DEFAULT_SQUARE_ICONS;
+   config->symbolic_icons = DEFAULT_SYMBOLIC_ICONS;
+   config->hide_new_items = DEFAULT_HIDE_NEW_ITEMS;
+@@ -299,6 +308,10 @@ sn_config_get_property (GObject *object,
+       g_value_set_boolean (value, config->single_row);
+       break;
+ 
++    case PROP_ICONS_PER_ROW:
++      g_value_set_int (value, config->icons_per_row);
++      break;
++
+     case PROP_SQUARE_ICONS:
+       g_value_set_boolean (value, config->square_icons);
+       break;
+@@ -397,6 +410,15 @@ sn_config_set_property (GObject *object,
+         }
+       break;
+ 
++    case PROP_ICONS_PER_ROW:
++      val = g_value_get_int (value);
++      if (config->icons_per_row != val)
++        {
++          config->icons_per_row = val;
++          g_signal_emit (G_OBJECT (config), sn_config_signals[CONFIGURATION_CHANGED], 0);
++        }
++      break;
++
+     case PROP_SQUARE_ICONS:
+       val = g_value_get_boolean (value);
+       if (config->square_icons != val)
+@@ -543,11 +565,14 @@ sn_config_get_dimensions (SnConfig *config,
+   gint panel_size, config_nrows, icon_size, hx_size, hy_size, nrows, row_size, padding;
+   gboolean single_row, square_icons;
+ 
++  gint icons_per_row;
++
+   panel_size = sn_config_get_panel_size (config);
+   config_nrows = sn_config_get_nrows (config);
+   icon_size = sn_config_get_icon_size (config);
+   single_row = sn_config_get_single_row (config);
+   square_icons = sn_config_get_square_icons (config);
++  icons_per_row = sn_config_get_icons_per_row (config);
+   if (square_icons)
+     {
+       nrows = single_row ? 1 : MAX (1, config_nrows);
+@@ -559,6 +584,14 @@ sn_config_get_dimensions (SnConfig *config,
+       nrows = single_row ? 1 : MAX (1, panel_size / hx_size);
+       hy_size = panel_size / nrows;
+     }
++
++  /* hollow: user-fixed row count wins over the auto-derived value, unless
++   * single-row is explicitly on, which always means one row */
++  if (!single_row && icons_per_row > 0)
++    {
++      nrows = icons_per_row;
++      hy_size = panel_size / nrows;
++    }
+   icon_size = MIN (icon_size, MIN (hx_size, hy_size));
+ 
+   if (icon_size % 2 != 0)
+@@ -597,6 +630,16 @@ sn_config_get_single_row (SnConfig *config)
+ 
+ 
+ 
++gint
++sn_config_get_icons_per_row (SnConfig *config)
++{
++  g_return_val_if_fail (SN_IS_CONFIG (config), DEFAULT_ICONS_PER_ROW);
++
++  return config->icons_per_row;
++}
++
++
++
+ gboolean
+ sn_config_get_square_icons (SnConfig *config)
+ {
+@@ -968,6 +1011,7 @@ sn_config_new (XfcePanelPlugin *plugin)
+   const PanelProperty properties[] = {
+     { "icon-size", G_TYPE_INT },
+     { "single-row", G_TYPE_BOOLEAN },
++    { "icons-per-row", G_TYPE_INT },
+     { "square-icons", G_TYPE_BOOLEAN },
+     { "symbolic-icons", G_TYPE_BOOLEAN },
+     { "menu-is-primary", G_TYPE_BOOLEAN },
+diff --git a/plugins/systray/sn-config.h b/plugins/systray/sn-config.h
+index bc7337e..f5ac99d 100644
+--- a/plugins/systray/sn-config.h
++++ b/plugins/systray/sn-config.h
+@@ -37,7 +37,8 @@ G_DECLARE_FINAL_TYPE (SnConfig, sn_config, SN, CONFIG, GObject)
+ #define DEFAULT_ORIENTATION GTK_ORIENTATION_HORIZONTAL
+ #define DEFAULT_PANEL_ORIENTATION GTK_ORIENTATION_HORIZONTAL
+ #define DEFAULT_PANEL_SIZE 28
+-#define DEFAULT_HIDE_NEW_ITEMS FALSE
++#define DEFAULT_HIDE_NEW_ITEMS TRUE /* hollow: collapsed-by-default tray, was FALSE upstream */
++#define DEFAULT_ICONS_PER_ROW 0 /* hollow: 0 = auto (upstream behavior), >0 = user-fixed row count */
+ 
+ typedef enum _SnItemType
+ {
+@@ -69,6 +70,9 @@ sn_config_set_size (SnConfig *config,
+ gint
+ sn_config_get_nrows (SnConfig *config);
+ 
++gint
++sn_config_get_icons_per_row (SnConfig *config);
++
+ gint
+ sn_config_get_panel_size (SnConfig *config);
+ 
+diff --git a/plugins/systray/sn-item.c b/plugins/systray/sn-item.c
+index f22097b..117251a 100644
+--- a/plugins/systray/sn-item.c
++++ b/plugins/systray/sn-item.c
+@@ -888,6 +888,52 @@ sn_item_get_name (SnItem *item)
+ 
+ 
+ 
++GPid
++sn_item_get_pid (SnItem *item)
++{
++  GDBusConnection *connection;
++  GVariant *reply;
++  GError *error = NULL;
++  guint32 pid = 0;
++
++  g_return_val_if_fail (SN_IS_ITEM (item), 0);
++
++  if (item->item_proxy == NULL || item->bus_name == NULL)
++    return 0;
++
++  connection = g_dbus_proxy_get_connection (item->item_proxy);
++  if (connection == NULL)
++    return 0;
++
++  /* ask the bus daemon which process owns this item's connection; this is
++   * how hollow's systray fork resolves a tray icon back to a killable pid,
++   * since the StatusNotifierItem spec itself carries no pid property */
++  reply = g_dbus_connection_call_sync (connection,
++                                       "org.freedesktop.DBus",
++                                       "/org/freedesktop/DBus",
++                                       "org.freedesktop.DBus",
++                                       "GetConnectionUnixProcessID",
++                                       g_variant_new ("(s)", item->bus_name),
++                                       G_VARIANT_TYPE ("(u)"),
++                                       G_DBUS_CALL_FLAGS_NONE,
++                                       -1, NULL, &error);
++
++  if (reply == NULL)
++    {
++      panel_debug (PANEL_DEBUG_SYSTRAY, "Failed to resolve pid for %s: %s",
++                  item->bus_name, error->message);
++      g_error_free (error);
++      return 0;
++    }
++
++  g_variant_get (reply, "(u)", &pid);
++  g_variant_unref (reply);
++
++  return (GPid) pid;
++}
++
++
++
+ void
+ sn_item_get_icon (SnItem *item,
+                   const gchar **theme_path,
+diff --git a/plugins/systray/sn-item.h b/plugins/systray/sn-item.h
+index af573bb..89bec8a 100644
+--- a/plugins/systray/sn-item.h
++++ b/plugins/systray/sn-item.h
+@@ -36,6 +36,9 @@ sn_item_invalidate (SnItem *item,
+ const gchar *
+ sn_item_get_name (SnItem *item);
+ 
++GPid
++sn_item_get_pid (SnItem *item);
++
+ void
+ sn_item_get_icon (SnItem *item,
+                   const gchar **theme_path,

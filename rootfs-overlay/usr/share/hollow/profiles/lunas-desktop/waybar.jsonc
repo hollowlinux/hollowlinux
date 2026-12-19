@@ -1,0 +1,79 @@
+[
+  {
+    "name": "top",
+    "layer": "top",
+    "position": "top",
+    "height": 26,
+    "modules-left": [
+      "ext/workspaces"
+    ],
+    "modules-center": [],
+    "modules-right": [
+      "cpu",
+      "memory",
+      "tray",
+      "custom/user"
+    ],
+    "ext/workspaces": {
+      "format": "{name}",
+      "on-click": "activate"
+    },
+    "cpu": {
+      "format": "cpu {usage}%",
+      "interval": 2,
+      "tooltip": false
+    },
+    "memory": {
+      "format": "mem {percentage}%",
+      "interval": 5,
+      "tooltip": false
+    },
+    "tray": {
+      "icon-size": 16,
+      "spacing": 6
+    },
+    "custom/user": {
+      "exec": "whoami",
+      "interval": "once",
+      "format": "{}",
+      "tooltip": false
+    }
+  },
+  {
+    "name": "bottom",
+    "layer": "top",
+    "position": "bottom",
+    "height": 30,
+    "modules-left": [
+      "custom/start",
+      "wlr/taskbar"
+    ],
+    "custom/start": {
+      "format": "start",
+      "tooltip": false,
+      "menu": "on-click",
+      "menu-file": "/usr/share/hollow/hde/start-menu.xml",
+      "menu-actions": {
+        "settings": "notify-send 'hde' 'settings: coming soon'",
+        "terminal": "xfce4-terminal",
+        "mail": "notify-send 'hde' 'mail: coming soon'",
+        "about": "notify-send 'about hde' 'hollowlinux.cc'"
+      }
+    },
+    "wlr/taskbar": {
+      "format": "{icon}",
+      "icon-size": 20,
+      "on-click": "minimize-raise",
+      "on-click-middle": "close",
+      "tooltip": false
+    },
+    "modules-right": [
+      "clock"
+    ],
+    "clock": {
+      "format": "{:%H:%M:%S}",
+      "interval": 1,
+      "tooltip": false
+    }
+  }
+]

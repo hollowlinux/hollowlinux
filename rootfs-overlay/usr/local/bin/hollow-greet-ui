@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+# hollow login screen. runs under cage, talks to greetd. without GREETD_SOCK it is a layout mock (esc quits).
+import gi, os, sys, json, socket, struct, datetime, pwd
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk, GdkPixbuf, GLib
+
+LOGO = "/usr/share/hollow/logo.png"
+BBOX = (614, 228, 369, 350)
+LOGO_H = 120
+SOCK = os.environ.get("GREETD_SOCK")
+MOCK = SOCK is None
+CMDS = {"hde": ["/usr/local/bin/hde-launch"]}
+SESSIONS = ["hde"]
+
+def pick_user():
+    best = None
+    for p in pwd.getpwall():
+        if p.pw_name in ("anon", "oos"): continue   # live-iso users, never a real login
+        if 1000 <= p.pw_uid < 60000 and not p.pw_shell.endswith(("nologin", "false")):
+            if os.path.isdir(p.pw_dir):
+                return p.pw_name
+            best = best or p.pw_name
+    return best or "user"
+USER = pick_user()
+
+CSS = b"""
+window { background: #080808; }
+.bar { border-bottom: 1px solid #1c1c1e; padding: 6px 0; }
+.date { color: #8a8a8e; font-size: 12px; }
+.card { background: #101012; padding: 30px 30px 28px 30px; }
+.user { color: #e4e4e6; font-size: 15px; }
+entry { background: #000; color: #e4e4e6; border: none; min-height: 36px; padding: 0 10px; }
+button { background: #232326; color: #e4e4e6; border: none; box-shadow: none;
+         background-image: none; min-height: 36px; }
+button:hover { background: #2e2e32; }
+.sess { color: #6a6a6e; font-size: 11px; }
+.err { color: #b45a5a; font-size: 11px; }
+* { font-family: "FreeSans", "Noto Sans", "DejaVu Sans", sans-serif; }
+"""
+
+def _read(s, n):
+    buf = b""
+    while len(buf) < n:
+        c = s.recv(n - len(buf))
+        if not c: raise IOError("greetd closed the socket")
+        buf += c
+    return buf
+def send(s, o):
+    b = json.dumps(o).encode(); s.sendall(struct.pack("=I", len(b)) + b)
+def recv(s):
+    n = struct.unpack("=I", _read(s, 4))[0]; return json.loads(_read(s, n))
+
+def login(pw, session):
+    s = socket.socket(socket.AF_UNIX); s.connect(SOCK)
+    try:
+        send(s, {"type": "create_session", "username": USER})
+        while True:
+            r = recv(s); t = r["type"]
+            if t == "auth_message":
+                if r.get("auth_message_type") in ("secret", "visible"):
+                    send(s, {"type": "post_auth_message_response", "response": pw})
+                else:
+                    send(s, {"type": "post_auth_message_response", "response": None})
+            elif t == "success":
+                break
+            else:
+                send(s, {"type": "cancel_session"}); recv(s); return False
+        send(s, {"type": "start_session", "cmd": CMDS[session], "env": []})
+        r = recv(s)
+        if r["type"] == "success": return True
+        send(s, {"type": "cancel_session"}); recv(s); return False
+    except Exception:
+        return False
+    finally:
+        s.close()
+
+prov = Gtk.CssProvider(); prov.load_from_data(CSS)
+Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov,
+                                         Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+win = Gtk.Window(); win.set_decorated(False); win.fullscreen()
+root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); win.add(root)
+
+bar = Gtk.Box(); bar.get_style_context().add_class("bar")
+date = Gtk.Label(); date.get_style_context().add_class("date")
+date.set_halign(Gtk.Align.CENTER); date.set_hexpand(True)
+bar.pack_start(date, True, True, 0); root.pack_start(bar, False, False, 0)
+def tick():
+    date.set_text(datetime.datetime.now().strftime("%-d %b, %H:%M").lower()); return True
+tick(); GLib.timeout_add_seconds(10, tick)
+
+mid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=26)
+mid.set_halign(Gtk.Align.CENTER); mid.set_valign(Gtk.Align.CENTER)
+root.pack_start(mid, True, True, 0)
+if os.path.exists(LOGO):
+    pb = GdkPixbuf.Pixbuf.new_from_file(LOGO).new_subpixbuf(*BBOX)
+    pb = pb.scale_simple(int(BBOX[2] * LOGO_H / BBOX[3]), LOGO_H, GdkPixbuf.InterpType.BILINEAR)
+    mid.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+
+card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+card.get_style_context().add_class("card"); card.set_size_request(380, -1)
+name = Gtk.Label(label=USER); name.get_style_context().add_class("user"); name.set_halign(Gtk.Align.CENTER)
+entry = Gtk.Entry(); entry.set_visibility(False)
+btn = Gtk.Button(label="log in")
+for w in (name, entry, btn): card.pack_start(w, False, False, 0)
+mid.pack_start(card, False, False, 0)
+
+idx = [0]
+sess = Gtk.Label(); sess.get_style_context().add_class("sess")
+def show_sess(msg=None):
+    ctx = sess.get_style_context()
+    if msg: ctx.remove_class("sess"); ctx.add_class("err"); sess.set_text(msg)
+    else:   ctx.remove_class("err"); ctx.add_class("sess"); sess.set_text("session: %s%s" % (SESSIONS[idx[0]], "  (tab to switch)" if len(SESSIONS) > 1 else ""))
+show_sess(); mid.pack_start(sess, False, False, 0)
+
+def do_login(_w):
+    pw = entry.get_text(); entry.set_text("")
+    if MOCK:
+        print("[mock] log in, user", USER, "session", SESSIONS[idx[0]]); return
+    entry.set_sensitive(False); btn.set_sensitive(False)
+    while Gtk.events_pending(): Gtk.main_iteration()
+    ok = login(pw, SESSIONS[idx[0]])
+    if ok: Gtk.main_quit(); return
+    entry.set_sensitive(True); btn.set_sensitive(True); entry.grab_focus()
+    show_sess("wrong password")
+btn.connect("clicked", do_login); entry.connect("activate", do_login)
+
+def on_key(w, ev):
+    if ev.keyval == Gdk.KEY_Escape and MOCK: Gtk.main_quit(); return True
+    if ev.keyval == Gdk.KEY_Tab:
+        idx[0] = (idx[0] + 1) % len(SESSIONS); show_sess(); return True
+    return False
+win.connect("key-press-event", on_key); win.connect("destroy", Gtk.main_quit)
+win.show_all(); entry.grab_focus(); Gtk.main()

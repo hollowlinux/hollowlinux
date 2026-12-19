@@ -1,0 +1,23 @@
+#!/bin/bash
+# hollow-install-kms: run the installer inside kmscon so every script renders (CJK, arabic, devanagari...).
+# anything goes wrong with kmscon (no drm, crashes straight away) -> plain console, english names.
+INSTALLER=/usr/local/bin/hollow-install
+
+if command -v kmscon >/dev/null 2>&1 && ls /dev/dri/card* >/dev/null 2>&1; then
+    start=$SECONDS
+    # --vt=1: this tty (the autologin one). --oneshot: leave when the installer exits.
+    # kmscon execve()s the --login program as given (no PATH lookup), so it must be an absolute path.
+    KLOG=/tmp/kmscon-install.log
+    { echo "== $(date) uid=$(id -u) tty=$(tty)"; ls -l /dev/dri/ 2>&1; } > "$KLOG"
+    doas kmscon --vt=1 --oneshot --verbose --no-libseat --font-engine=unifont --login -- \
+        /usr/bin/env HOLLOW_KMS=1 LANG=en_GB.UTF-8 TERM=linux "$INSTALLER" 2>>"$KLOG"
+    rc=$?
+    echo "== kmscon exit rc=$rc after $((SECONDS - start))s" >> "$KLOG"
+    # a real install session lasts way longer than this; dying this fast means kmscon itself failed
+    [ $((SECONDS - start)) -ge 10 ] && exit $rc
+    doas tee /tui-logs-IGNORE-IF-TUI-WORKS.log < "$KLOG" >/dev/null 2>&1
+    printf '\033c'
+    echo "kmscon didn't start, using the plain console instead."
+    sleep 2
+fi
+exec doas env TERM=linux "$INSTALLER"

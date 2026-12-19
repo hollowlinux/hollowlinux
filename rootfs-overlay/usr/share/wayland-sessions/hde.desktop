@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=hde
+Comment=hollow desktop environment (labwc + waybar)
+Exec=/usr/local/bin/hde-launch
+Type=Application
+DesktopNames=hde

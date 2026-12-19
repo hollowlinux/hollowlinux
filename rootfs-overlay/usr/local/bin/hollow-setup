@@ -1,0 +1,98 @@
+#!/bin/bash
+export TERM=linux
+STAMP="$HOME/.hollow-setup-done"
+[ -f "$STAMP" ] && exit 0
+exec 200>"$HOME/.hollow-setup.lock"
+flock -n 200 || exit 0
+[ -f "$STAMP" ] && exit 0
+# wait for tty to be fully ready
+while ! tty -s 2>/dev/null; do sleep 0.1; done
+sleep 1
+stty sane 2>/dev/null || true
+printf "\033c"
+export ESCDELAY=25
+export DIALOGRC=$(mktemp)
+cat > "$DIALOGRC" << 'RCEOF'
+use_shadow = OFF
+use_colors = ON
+screen_color = (WHITE,BLACK,OFF)
+shadow_color = (BLACK,BLACK,OFF)
+dialog_color = (WHITE,BLACK,OFF)
+title_color = (WHITE,BLACK,ON)
+border_color = (BLACK,BLACK,OFF)
+border2_color = (BLACK,BLACK,OFF)
+button_active_color = (BLACK,WHITE,ON)
+button_inactive_color = (WHITE,BLACK,OFF)
+button_key_active_color = (BLACK,WHITE,ON)
+button_key_inactive_color = (WHITE,BLACK,OFF)
+inputbox_color = (WHITE,BLACK,OFF)
+inputbox_border_color = (BLACK,BLACK,OFF)
+searchbox_color = (WHITE,BLACK,OFF)
+menubox_color = (WHITE,BLACK,OFF)
+menubox_border_color = (BLACK,BLACK,OFF)
+item_color = (WHITE,BLACK,OFF)
+item_selected_color = (BLACK,WHITE,ON)
+tag_color = (WHITE,BLACK,OFF)
+tag_selected_color = (BLACK,WHITE,ON)
+tag_key_color = (WHITE,BLACK,ON)
+tag_key_selected_color = (BLACK,WHITE,ON)
+check_color = (WHITE,BLACK,OFF)
+check_selected_color = (BLACK,WHITE,ON)
+menubox_color = (WHITE,BLACK,OFF)
+menubox_border_color = (BLACK,BLACK,OFF)
+menubox_border2_color = (BLACK,BLACK,OFF)
+itemhelp_color = (WHITE,BLACK,OFF)
+searchbox_color = (WHITE,BLACK,OFF)
+searchbox_title_color = (WHITE,BLACK,ON)
+searchbox_border_color = (BLACK,BLACK,OFF)
+searchbox_border2_color = (BLACK,BLACK,OFF)
+position_indicator_color = (BLACK,WHITE,ON)
+form_active_text_color = (BLACK,WHITE,ON)
+form_text_color = (WHITE,BLACK,OFF)
+form_item_readonly_color = (WHITE,BLACK,OFF)
+gauge_color = (BLACK,WHITE,ON)
+uarrow_color = (BLACK,BLACK,OFF)
+darrow_color = (BLACK,BLACK,OFF)
+RCEOF
+d() {
+    dialog --no-mouse --backtitle "hollow linux  //  hollowlinux.cc" "$@"
+}
+clear
+d --title "hollow linux" --msgbox "
+  h o l l o w   l i n u x
+  hollowlinux.cc
+  arrow keys to navigate
+  space to select/deselect
+  enter to confirm
+  if nobody saw you, were you ever really there?
+" 14 60
+while true; do
+    CHOICE=$(d \
+        --title "what would you like to do?" \
+        --menu "" 10 60 2 \
+        "1" "boot into xfce desktop" \
+        "2" "install hollow linux to this machine" \
+        3>&1 1>&2 2>&3)
+    RET=$?
+    [ $RET -ne 0 ] && continue
+    case "$CHOICE" in
+        1)
+            d --title "starting xfce" --msgbox "
+the desktop will now start.
+username : anon
+password : none (doas needs no password)
+you can explore before installing.
+
+shoutout 2 dean blunt
+" 12 50
+            rm -f "$DIALOGRC"
+            touch "$STAMP"
+            exec xinit startxfce4
+            ;;
+        2)
+            rm -f "$DIALOGRC"
+            touch "$STAMP"
+            exec hollow-install
+            ;;
+    esac
+done

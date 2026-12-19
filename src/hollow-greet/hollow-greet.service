@@ -1,0 +1,5 @@
+#!/bin/sh
+# runit service: restarts hollow-greet on exit (e.g. after logout).
+# Void Linux uses runit, not systemd, so this is a plain run script
+# rather than a .service unit.
+exec /usr/local/bin/hollow-greet

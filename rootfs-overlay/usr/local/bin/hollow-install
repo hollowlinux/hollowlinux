@@ -1,0 +1,1794 @@
+#!/bin/bash
+# hollow-install — HollowOS TUI installer
+# hollowlinux.cc
+
+# the installer partitions disks and mounts things: it has to be root. live wheel has doas nopass.
+if [ "$(id -u)" != 0 ]; then
+    exec doas env TERM="${TERM:-linux}" HOLLOW_KMS="$HOLLOW_KMS" LANG="${LANG:-en_GB.UTF-8}" DISPLAY="$DISPLAY" "$0" "$@"
+fi
+
+export TERM=linux
+
+# --- hollow 1.1: connectivity check + signed self-update --------------------
+HOLLOW_INSTALLER_VERSION="1.1.0"
+HOLLOW_UPDATE_URL="https://repo.hollow.rocks/installer"
+HOLLOW_UPDATE_PUB="/usr/share/hollow/installer.pub"
+
+if curl -fsI --connect-timeout 3 --max-time 4 -o /dev/null https://repo-default.voidlinux.org/ 2>/dev/null; then
+    HOLLOW_ONLINE=1
+else
+    HOLLOW_ONLINE=0
+fi
+export HOLLOW_ONLINE
+
+if [ "$HOLLOW_ONLINE" = 1 ] && [ -z "$HOLLOW_UPDATED" ] && [ -r "$HOLLOW_UPDATE_PUB" ] && command -v openssl >/dev/null 2>&1; then
+    echo "checking for installer updates..."
+    UPD_DIR=$(mktemp -d)
+    if curl -fsS --connect-timeout 3 --max-time 15 -o "$UPD_DIR/hollow-install" "$HOLLOW_UPDATE_URL/hollow-install" 2>/dev/null \
+       && curl -fsS --connect-timeout 3 --max-time 10 -o "$UPD_DIR/hollow-install.sig" "$HOLLOW_UPDATE_URL/hollow-install.sig" 2>/dev/null \
+       && openssl dgst -sha256 -verify "$HOLLOW_UPDATE_PUB" -signature "$UPD_DIR/hollow-install.sig" "$UPD_DIR/hollow-install" >/dev/null 2>&1 \
+       && bash -n "$UPD_DIR/hollow-install" 2>/dev/null; then
+        NEW_VER=$(sed -n 's/^HOLLOW_INSTALLER_VERSION="\([0-9][0-9.]*\)".*/\1/p' "$UPD_DIR/hollow-install" | head -1)
+        if [ -n "$NEW_VER" ] && [ "$NEW_VER" != "$HOLLOW_INSTALLER_VERSION" ] \
+           && [ "$(printf '%s\n%s\n' "$HOLLOW_INSTALLER_VERSION" "$NEW_VER" | sort -V | tail -1)" = "$NEW_VER" ]; then
+            echo "updated installer: $HOLLOW_INSTALLER_VERSION -> $NEW_VER"
+            chmod +x "$UPD_DIR/hollow-install"
+            HOLLOW_UPDATED=1 exec bash "$UPD_DIR/hollow-install" "$@"
+        fi
+    fi
+    rm -rf "$UPD_DIR"
+fi
+# -----------------------------------------------------------------------------
+
+# hidpi screens: the default console font is tiny, so use a big terminus font
+FB_W=$(cut -d, -f1 /sys/class/graphics/fb0/virtual_size 2>/dev/null)
+if [ "${FB_W:-0}" -ge 2000 ] 2>/dev/null; then
+    setfont ter-132n 2>/dev/null || true
+fi
+export ESCDELAY=25
+printf '\033[40m'
+clear
+export DIALOGRC=$(mktemp)
+cat > "$DIALOGRC" << 'RCEOF'
+use_shadow = OFF
+use_colors = ON
+screen_color = (WHITE,BLACK,OFF)
+dialog_color = (WHITE,BLACK,OFF)
+title_color = (WHITE,BLACK,ON)
+border_color = (WHITE,BLACK,OFF)
+button_active_color = (BLACK,WHITE,ON)
+button_inactive_color = (WHITE,BLACK,OFF)
+item_color = (WHITE,BLACK,OFF)
+item_selected_color = (BLACK,WHITE,ON)
+tag_color = (WHITE,BLACK,OFF)
+tag_selected_color = (BLACK,WHITE,ON)
+tag_key_color = (WHITE,BLACK,ON)
+tag_key_selected_color = (BLACK,WHITE,ON)
+check_color = (WHITE,BLACK,OFF)
+check_selected_color = (BLACK,WHITE,ON)
+menubox_color = (WHITE,BLACK,OFF)
+menubox_border_color = (WHITE,BLACK,OFF)
+menubox_border2_color = (WHITE,BLACK,OFF)
+itemhelp_color = (WHITE,BLACK,OFF)
+searchbox_color = (WHITE,BLACK,OFF)
+searchbox_title_color = (WHITE,BLACK,ON)
+searchbox_border_color = (WHITE,BLACK,OFF)
+searchbox_border2_color = (WHITE,BLACK,OFF)
+position_indicator_color = (BLACK,WHITE,ON)
+form_active_text_color = (BLACK,WHITE,ON)
+form_text_color = (WHITE,BLACK,OFF)
+form_item_readonly_color = (WHITE,BLACK,OFF)
+gauge_color = (BLACK,WHITE,ON)
+RCEOF
+
+LOGFILE="/var/log/hollow-install.log"
+DEBUGLOG="/tui-logs-IGNORE-IF-TUI-WORKS.log"
+mkdir -p /var/log
+> "$LOGFILE"
+> "$DEBUGLOG" 2>/dev/null || true
+
+log() {
+    local msg="[$(date '+%H:%M:%S')] $*"
+    echo "$msg" | tee -a "$LOGFILE"
+    echo "$msg" >> "$DEBUGLOG" 2>/dev/null
+}
+
+d() {
+    dialog --backtitle "hollow linux installer  //  hollowlinux.cc" \
+        --ok-label "ok" --cancel-label "cancel" --yes-label "yes" --no-label "no" \
+        --colors "$@"
+}
+
+die() {
+    log "FATAL: $1"
+    d --title "error" --msgbox "\nfatal error:\n\n$1\n\nsee $LOGFILE for details." 12 60
+    exit 1
+}
+
+FAILFLAG="/tmp/hollow-install-failed"
+rm -f "$FAILFLAG"
+
+# used inside the install subshell: record why, stop the gauge, leave the subshell.
+bail() {
+    log "FATAL: $1"
+    echo "$1" > "$FAILFLAG"
+    echo "100"; echo "# FAILED: $1"
+    sleep 3
+    exit 1
+}
+
+confirm() {
+    d --title "$1" --yesno "$2" "$3" 60
+}
+
+# any dialog cancel/esc lands here instead of silently killing the script.
+# choosing "No" (don't quit) lets the calling while-loop retry the same step.
+quit_or_retry() {
+    log "step cancelled (Esc/Cancel) — asking user whether to quit"
+    if d --title "cancelled" --yesno \
+"\nthat step was cancelled (esc or cancel pressed).\n\nquit the installer entirely?\n\nchoose no to go back and try that step again." 11 58; then
+        log "user confirmed quit at cancelled step"
+        exit 1
+    fi
+    log "user chose to retry instead of quitting"
+}
+
+log "hollow-install started (TERM=$TERM)"
+
+# welcome
+clear
+d --title "hollow linux installer" --msgbox \
+"
+welcome to the hollow linux installer.
+
+this will install hollow linux to a disk of your choice.
+your other disks will not be touched.
+
+use arrow keys to navigate, space to select, enter to confirm.
+
+if nobody can find you, were you ever really there?
+" 14 60
+
+# network (only asked when the check at startup found no internet)
+if [ "${HOLLOW_ONLINE:-0}" != 1 ]; then
+    while true; do
+        NETCHOICE=$(d --title "network" --menu \
+"\nyou are offline.\n\nthe installer downloads the browser, terminal, shell and extras you pick, so most of it needs internet. connect to wifi now, or continue offline.\n" \
+            16 68 3 \
+            "wifi"    "connect to wifi or ethernet (nmtui)" \
+            "retry"   "check the connection again" \
+            "offline" "continue offline" \
+            3>&1 1>&2 2>&3) || { quit_or_retry; continue; }
+        case "$NETCHOICE" in
+            wifi)
+                if command -v nmtui >/dev/null 2>&1; then
+                    nmtui
+                else
+                    d --title "network" --msgbox "\nnmtui is not on this iso.\n" 8 50
+                fi ;;
+            offline) break ;;
+        esac
+        if curl -fsI --connect-timeout 3 --max-time 4 -o /dev/null https://repo-default.voidlinux.org/ 2>/dev/null; then
+            HOLLOW_ONLINE=1; export HOLLOW_ONLINE
+            log "network: online after setup"
+            d --title "network" --msgbox "\nconnected.\n" 7 40
+            break
+        fi
+    done
+fi
+log "HOLLOW_ONLINE=${HOLLOW_ONLINE:-0}"
+
+# repos
+while true; do
+    REPOS=$(d --title "repositories" \
+        --checklist \
+"\nselect extra repositories to enable.\n
+\Zb\Z3note:\Zn hollow.rocks is a personal repo by the hollow dev.
+currently contains: mullvad vpn. you may not have access
+to some packages without it.\n
+  arrow keys / space to toggle  |  enter to confirm\n" \
+        22 68 4 \
+        "multilib"           "void multilib (32-bit support)"          off \
+        "multilib-nonfree"   "void multilib nonfree"                   off \
+        "nonfree"            "void nonfree (proprietary blobs)"         off \
+        "hollow"              "hollow.rocks  (mullvad vpn + more)"      off \
+        3>&1 1>&2 2>&3) && break
+    quit_or_retry
+done
+log "REPOS selected: $REPOS"
+
+# disk detection
+mapfile -t RAW_DISKS < <(lsblk -dpno NAME,SIZE,MODEL | grep -v "loop\|sr\|fd")
+
+if [ ${#RAW_DISKS[@]} -eq 0 ]; then
+    die "no disks detected."
+fi
+
+DISK_MENU=()
+i=1
+for line in "${RAW_DISKS[@]}"; do
+    DEV=$(echo "$line" | awk '{print $1}')
+    SIZE=$(echo "$line" | awk '{print $2}')
+    MODEL=$(echo "$line" | cut -d' ' -f3-)
+    DISK_MENU+=("$i" "$DEV  $SIZE  $MODEL")
+    i=$((i+1))
+done
+
+while true; do
+    DISK_IDX=$(d --title "choose installation disk" \
+        --menu "\nselect the disk to install hollow linux on.\nall data on this disk will be erased.\n\nyour other disks will not be touched.\n" \
+        18 70 8 "${DISK_MENU[@]}" \
+        3>&1 1>&2 2>&3) && break
+    quit_or_retry
+done
+log "DISK_IDX selected: $DISK_IDX"
+
+TARGET_DISK=$(echo "${RAW_DISKS[$((DISK_IDX-1))]}" | awk '{print $1}')
+TARGET_SIZE=$(echo "${RAW_DISKS[$((DISK_IDX-1))]}" | awk '{print $2}')
+
+# NVMe partition prefix fix
+if [[ "$TARGET_DISK" == *"nvme"* ]] || [[ "$TARGET_DISK" == *"mmcblk"* ]]; then
+    PART="${TARGET_DISK}p"
+else
+    PART="${TARGET_DISK}"
+fi
+
+confirm "are you sure?" \
+"you selected: $TARGET_DISK ($TARGET_SIZE)
+
+all data on $TARGET_DISK will be permanently erased.
+
+your other disks will not be affected.
+
+are you absolutely sure?" 12 || exit 1
+
+# partition table type
+while true; do
+    PTTYPE=$(d --title "partition table" \
+        --menu "\nnot sure? choose 'detect automatically'.\nmost modern systems use gpt.\n" \
+        12 60 3 \
+        "auto" "detect automatically (recommended)" \
+        "gpt"  "gpt (modern systems, uefi)" \
+        "mbr"  "mbr (older systems, bios)" \
+        3>&1 1>&2 2>&3) && break
+    quit_or_retry
+done
+log "PTTYPE selected: $PTTYPE"
+
+if [ "$PTTYPE" = "auto" ]; then
+    if [ -d /sys/firmware/efi ]; then
+        PTTYPE="gpt"
+        d --title "detected" --msgbox "\ndetected: uefi system — using gpt." 7 50
+    else
+        PTTYPE="mbr"
+        d --title "detected" --msgbox "\ndetected: bios system — using mbr." 7 50
+    fi
+fi
+
+# filesystem
+while true; do
+    FSTYPE=$(d --title "filesystem" \
+        --menu "\nchoose a filesystem for the root partition.\next4 is recommended for most users.\n" \
+        14 60 4 \
+        "ext4"  "ext4  (recommended, stable, safe)" \
+        "btrfs" "btrfs (snapshots, copy-on-write)" \
+        "xfs"   "xfs   (fast, great for large files)" \
+        "zfs"   "zfs   (advanced, requires nonfree repo)" \
+        3>&1 1>&2 2>&3) && break
+    quit_or_retry
+done
+log "FSTYPE selected: $FSTYPE"
+
+# ZFS requires nonfree
+if [ "$FSTYPE" = "zfs" ]; then
+    d --title "zfs" --msgbox \
+"\nzfs requires the void nonfree repository.\n\nit will be enabled automatically." 9 55
+    # ensure nonfree is in the repos selection
+    if ! echo "$REPOS" | grep -q "nonfree"; then
+        REPOS="$REPOS \"nonfree\""
+    fi
+fi
+
+# encryption (always on: luks2, zfs lives inside the container)
+ENCRYPT="yes"
+d --title "disk encryption" --msgbox \
+"\nfull disk encryption (luks2) is always on.\n\nyour root partition is encrypted and you enter a passphrase at every boot. a small unencrypted /boot partition holds the bootloader.\n\nzfs installs are encrypted too: the pool lives inside the luks container.\n" 15 64
+
+while true; do
+    LUKS_PASS=$(d --title "encryption passphrase" \
+        --passwordbox "\nenter a passphrase for disk encryption.\n\ndo not forget this — there is no recovery.\n" \
+        11 60 3>&1 1>&2 2>&3)
+    if [ $? -ne 0 ]; then quit_or_retry; continue; fi
+    LUKS_PASS2=$(d --title "encryption passphrase" \
+        --passwordbox "\nconfirm passphrase:\n" \
+        9 60 3>&1 1>&2 2>&3)
+    if [ $? -ne 0 ]; then quit_or_retry; continue; fi
+    [ "$LUKS_PASS" = "$LUKS_PASS2" ] && [ -n "$LUKS_PASS" ] && break
+    d --title "error" --msgbox "\npassphrases don't match or were empty. try again." 8 50
+done
+log "ENCRYPT: $ENCRYPT"
+
+# swap
+while true; do
+    SWAP_SIZE=$(d --title "swap" \
+        --menu "\nhow much swap space?\n(swap is used when ram is full)\n" \
+        12 60 5 \
+        "0"     "none" \
+        "2048"  "2 gb" \
+        "4096"  "4 gb" \
+        "8192"  "8 gb" \
+        "16384" "16 gb" \
+        3>&1 1>&2 2>&3) && break
+    quit_or_retry
+done
+log "SWAP_SIZE selected: $SWAP_SIZE"
+
+# locale
+# every locale void ships (incl. the dotless "xx_YY UTF-8" ones), each shown in its own language.
+# non-latin names only render in xterm/kmscon; a bare linux console falls back to english names.
+LOCALE_NAMES=$(cat << 'NAMESEOF'
+aa_DJ|Qafar (Yabuuti)|Afar (Djibouti)|1
+aa_ER|Qafar (Eretria)|Afar (Eritrea)|1
+aa_ET|Qafar (Otobbia)|Afar (Ethiopia)|1
+af_ZA|Afrikaans (Suid-Afrika)|Afrikaans (South Africa)|1
+agr_PE|Awajún|Awajún (Peru)|1
+ak_GH|Akan (Gaana)|Akan (Ghana)|1
+am_ET|አማርኛ (ኢትዮጵያ)|Amharic (Ethiopia)|0
+an_ES|aragonés (Espanya)|Aragonese (Spain)|1
+anp_IN|अंगिका|Angika (India)|0
+ar_AE|العربية (الإمارات العربية المتحدة)|Arabic (United Arab Emirates)|0
+ar_BH|العربية (البحرين)|Arabic (Bahrain)|0
+ar_DZ|العربية (الجزائر)|Arabic (Algeria)|0
+ar_EG|العربية (مصر)|Arabic (Egypt)|0
+ar_IN|العربية (IN)|ar_IN|0
+ar_IQ|العربية (العراق)|Arabic (Iraq)|0
+ar_JO|العربية (الأردن)|Arabic (Jordan)|0
+ar_KW|العربية (الكويت)|Arabic (Kuwait)|0
+ar_LB|العربية (لبنان)|Arabic (Lebanon)|0
+ar_LY|العربية (ليبيا)|Arabic (Libya)|0
+ar_MA|العربية (المغرب)|Arabic (Morocco)|0
+ar_OM|العربية (عُمان)|Arabic (Oman)|0
+ar_QA|العربية (قطر)|Arabic (Qatar)|0
+ar_SA|العربية (المملكة العربية السعودية)|Arabic (Saudi Arabia)|0
+ar_SD|العربية (السودان)|Arabic (Sudan)|0
+ar_SS|العربية (جنوب السودان)|Arabic (South Sudan)|0
+ar_SY|العربية (سوريا)|Arabic (Syria)|0
+ar_TN|العربية (تونس)|Arabic (Tunisia)|0
+ar_YE|العربية (اليمن)|Arabic (Yemen)|0
+as_IN|অসমীয়া (ভাৰত)|Assamese (India)|0
+ast_ES|asturianu (España)|Asturian (Spain)|1
+ayc_PE|Aymar aru|Southern Aymara (Peru)|1
+az_AZ|azərbaycan (latın, Azərbaycan)|Azerbaijani (Latin, Azerbaijan)|0
+az_IR|آذربایجان تۆرکجه‌سی (عربجه)|Azerbaijani (Arabic, Iran)|0
+be_BY|беларуская (Беларусь)|Belarusian (Belarus)|0
+be_BY@latin|беларуская (Беларусь) [latin]|Belarusian (Belarus) [latin]|0
+bem_ZM|Ichibemba (Zambia)|Bemba (Zambia)|1
+ber_DZ|ⵜⴰⵎⴰⵣⵉⵖⵜ|Berber (Algeria)|0
+ber_MA|ⵜⴰⵎⴰⵣⵉⵖⵜ|Berber (Morocco)|0
+bg_BG|български (България)|Bulgarian (Bulgaria)|0
+bhb_IN|भीली|Bhili (India)|0
+bho_IN|भोजपुरी (भारत)|Bhojpuri (India)|0
+bho_NP|भोजपुरी (NP)|bho_NP|0
+bi_VU|Bislama|Bislama (Vanuatu)|1
+bn_BD|বাংলা (বাংলাদেশ)|Bangla (Bangladesh)|0
+bn_IN|বাংলা (ভারত)|Bangla (India)|0
+bo_CN|བོད་སྐད་ (རྒྱ་ནག)|Tibetan (China)|0
+bo_IN|བོད་སྐད་ (རྒྱ་གར་)|Tibetan (India)|0
+br_FR|brezhoneg (Frañs)|Breton (France)|1
+brx_IN|बर’ (भारत)|Bodo (India)|0
+bs_BA|bosanski (latinica, Bosna i Hercegovina)|Bosnian (Latin, Bosnia & Herzegovina)|1
+byn_ER|ብሊን (ኤርትራ)|Blin (Eritrea)|0
+ca_AD|català (Andorra)|Catalan (Andorra)|1
+ca_ES|català (Espanya)|Catalan (Spain)|1
+ca_ES@valencia|català (Espanya) [valencia]|Catalan (Spain) [valencia]|1
+ca_FR|català (França)|Catalan (France)|1
+ca_IT|català (Itàlia)|Catalan (Italy)|1
+ce_RU|нохчийн (Росси)|Chechen (Russia)|0
+chr_US|ᏣᎳᎩ (ᏌᏊ ᎢᏳᎾᎵᏍᏔᏅ ᏍᎦᏚᎩ)|Cherokee (United States)|0
+ckb_IQ|کوردیی ناوەندی (عێراق)|Central Kurdish (Iraq)|0
+cmn_TW|中文 (繁體, 台灣)|Chinese (Traditional, Taiwan)|0
+crh_RU|Qırımtatarca|Crimean Tatar (Russia)|0
+crh_UA|Qırımtatarca|Crimean Tatar (Ukraine)|0
+cs_CZ|čeština (Česko)|Czech (Czechia)|0
+csb_PL|Kaszëbsczi|Kashubian (Poland)|1
+cv_RU|чӑваш (Раҫҫей)|Chuvash (Russia)|0
+cy_GB|Cymraeg (Y Deyrnas Unedig)|Welsh (United Kingdom)|1
+da_DK|dansk (Danmark)|Danish (Denmark)|1
+de_AT|Deutsch (Österreich)|German (Austria)|1
+de_BE|Deutsch (Belgien)|German (Belgium)|1
+de_CH|Deutsch (Schweiz)|German (Switzerland)|1
+de_DE|Deutsch (Deutschland)|German (Germany)|1
+de_IT|Deutsch (Italien)|German (Italy)|1
+de_LI|Deutsch (Liechtenstein)|German (Liechtenstein)|1
+de_LU|Deutsch (Luxemburg)|German (Luxembourg)|1
+doi_IN|डोगरी (भारत)|Dogri (India)|0
+dsb_DE|dolnoserbšćina (Nimska)|Lower Sorbian (Germany)|0
+dv_MV|ދިވެހިބަސް (ދިވެހި ރާއްޖެ)|Divehi (Maldives)|0
+dz_BT|རྫོང་ཁ (འབྲུག)|Dzongkha (Bhutan)|0
+el_CY|Ελληνικά (Κύπρος)|Greek (Cyprus)|0
+el_GR|Ελληνικά (Ελλάδα)|Greek (Greece)|0
+en_AG|English (Antigua & Barbuda)|English (Antigua & Barbuda)|1
+en_AU|English (Australia)|English (Australia)|1
+en_BW|English (Botswana)|English (Botswana)|1
+en_CA|English (Canada)|English (Canada)|1
+en_DK|English (Denmark)|English (Denmark)|1
+en_GB|English (United Kingdom)|English (United Kingdom)|1
+en_HK|English (Hong Kong SAR China)|English (Hong Kong SAR China)|1
+en_IE|English (Ireland)|English (Ireland)|1
+en_IL|English (Israel)|English (Israel)|1
+en_IN|English (India)|English (India)|1
+en_NG|English (Nigeria)|English (Nigeria)|1
+en_NZ|English (New Zealand)|English (New Zealand)|1
+en_PH|English (Philippines)|English (Philippines)|1
+en_SC|English (Seychelles)|English (Seychelles)|1
+en_SG|English (Singapore)|English (Singapore)|1
+en_US|English (United States)|English (United States)|1
+en_ZA|English (South Africa)|English (South Africa)|1
+en_ZM|English (Zambia)|English (Zambia)|1
+en_ZW|English (Zimbabwe)|English (Zimbabwe)|1
+eo|Esperanto|Esperanto|1
+es_AR|español (Argentina)|Spanish (Argentina)|1
+es_BO|español (Bolivia)|Spanish (Bolivia)|1
+es_CL|español (Chile)|Spanish (Chile)|1
+es_CO|español (Colombia)|Spanish (Colombia)|1
+es_CR|español (Costa Rica)|Spanish (Costa Rica)|1
+es_CU|español (Cuba)|Spanish (Cuba)|1
+es_DO|español (República Dominicana)|Spanish (Dominican Republic)|1
+es_EC|español (Ecuador)|Spanish (Ecuador)|1
+es_ES|español (España)|Spanish (Spain)|1
+es_GT|español (Guatemala)|Spanish (Guatemala)|1
+es_HN|español (Honduras)|Spanish (Honduras)|1
+es_MX|español (México)|Spanish (Mexico)|1
+es_NI|español (Nicaragua)|Spanish (Nicaragua)|1
+es_PA|español (Panamá)|Spanish (Panama)|1
+es_PE|español (Perú)|Spanish (Peru)|1
+es_PR|español (Puerto Rico)|Spanish (Puerto Rico)|1
+es_PY|español (Paraguay)|Spanish (Paraguay)|1
+es_SV|español (El Salvador)|Spanish (El Salvador)|1
+es_US|español (Estados Unidos)|Spanish (United States)|1
+es_UY|español (Uruguay)|Spanish (Uruguay)|1
+es_VE|español (Venezuela)|Spanish (Venezuela)|1
+et_EE|eesti (Eesti)|Estonian (Estonia)|1
+eu_ES|euskara (Espainia)|Basque (Spain)|1
+fa_IR|فارسی (ایران)|Persian (Iran)|0
+ff_SN|Pulaar (Senegaal)|Fula (Latin, Senegal)|1
+fi_FI|suomi (Suomi)|Finnish (Finland)|1
+fil_PH|Filipino (Pilipinas)|Filipino (Philippines)|1
+fo_FO|føroyskt (Føroyar)|Faroese (Faroe Islands)|1
+fr_BE|français (Belgique)|French (Belgium)|1
+fr_CA|français (Canada)|French (Canada)|1
+fr_CH|français (Suisse)|French (Switzerland)|1
+fr_FR|français (France)|French (France)|1
+fr_LU|français (Luxembourg)|French (Luxembourg)|1
+fur_IT|furlan (Italie)|Friulian (Italy)|1
+fy_DE|Frysk (DE)|fy_DE|1
+fy_NL|Frysk (Nederlân)|Western Frisian (Netherlands)|1
+ga_IE|Gaeilge (Éire)|Irish (Ireland)|1
+gbm_IN|गढ़वाली|Garhwali (India)|0
+gd_GB|Gàidhlig (An Rìoghachd Aonaichte)|Scottish Gaelic (United Kingdom)|1
+gez_ER|ግዕዝኛ (ኤርትራ)|Geez (Eritrea)|0
+gez_ER@abegede|ግዕዝኛ (ኤርትራ) [abegede]|Geez (Eritrea) [abegede]|0
+gez_ET|ግዕዝኛ (ኢትዮጵያ)|Geez (Ethiopia)|0
+gez_ET@abegede|ግዕዝኛ (ኢትዮጵያ) [abegede]|Geez (Ethiopia) [abegede]|0
+gl_ES|galego (España)|Galician (Spain)|1
+gu_IN|ગુજરાતી (ભારત)|Gujarati (India)|0
+gv_GB|Gaelg (GB)|gv_GB|1
+ha_NG|Hausa (Nijeriya)|Hausa (Nigeria)|1
+hak_TW|客家話|Hakka Chinese (Taiwan)|0
+he_IL|עברית (ישראל)|Hebrew (Israel)|0
+hi_IN|हिन्दी (भारत)|Hindi (India)|0
+hif_FJ|Fiji Hindi|Fiji Hindi (Fiji)|1
+hne_IN|छत्तीसगढ़ी|Chhattisgarhi (India)|0
+hr_HR|hrvatski (Hrvatska)|Croatian (Croatia)|1
+hsb_DE|hornjoserbšćina (Němska)|Upper Sorbian (Germany)|0
+ht_HT|Kreyòl Ayisyen (Haïti)|Haitian Creole (Haiti)|1
+hu_HU|magyar (Magyarország)|Hungarian (Hungary)|1
+hy_AM|հայերեն (Հայաստան)|Armenian (Armenia)|0
+ia_FR|interlingua (FR)|ia_FR|1
+id_ID|Indonesia (Indonesia)|Indonesian (Indonesia)|1
+ig_NG|Igbo (Naịjịrịa)|Igbo (Nigeria)|0
+ik_CA|Iñupiaq|Inupiaq (Canada)|1
+is_IS|íslenska (Ísland)|Icelandic (Iceland)|1
+it_CH|italiano (Svizzera)|Italian (Switzerland)|1
+it_IT|italiano (Italia)|Italian (Italy)|1
+iu_CA|ᐃᓄᒃᑎᑐᑦ (ᑲᓇᑕᒥ)|Inuktitut (Canada)|0
+ja_JP|日本語 (日本)|Japanese (Japan)|0
+ka_GE|ქართული (საქართველო)|Georgian (Georgia)|0
+kab_DZ|Taqbaylit (Lezzayer)|Kabyle (Algeria)|1
+kk_KZ|қазақ тілі (Қазақстан)|Kazakh (Kazakhstan)|0
+kl_GL|kalaallisut (Kalaallit Nunaat)|Kalaallisut (Greenland)|1
+km_KH|ខ្មែរ (កម្ពុជា)|Khmer (Cambodia)|0
+kn_IN|ಕನ್ನಡ (ಭಾರತ)|Kannada (India)|0
+ko_KR|한국어 (대한민국)|Korean (South Korea)|0
+kok_IN|कोंकणी (देवनागरी, भारत)|Konkani (Devanagari, India)|0
+ks_IN|کٲشُر (عربی, ہِندوستان)|Kashmiri (Arabic, India)|0
+ks_IN@devanagari|کٲشُر (عربی, ہِندوستان) [devanagari]|Kashmiri (Arabic, India) [devanagari]|0
+ku_TR|kurdî (kurmancî) (Tirkîye)|Kurdish (Türkiye)|1
+kv_RU|коми кыв|Komi (Russia)|0
+kw_GB|kernewek (Rywvaneth Unys)|Cornish (United Kingdom)|1
+ky_KG|кыргызча (Кыргызстан)|Kyrgyz (Kyrgyzstan)|0
+lb_LU|Lëtzebuergesch (Lëtzebuerg)|Luxembourgish (Luxembourg)|1
+lg_UG|Luganda (Yuganda)|Ganda (Uganda)|1
+li_BE|Limburgs|Limburgish (Belgium)|1
+li_NL|Limburgs|Limburgish (Netherlands)|1
+lij_IT|ligure (Italia)|Ligurian (Italy)|1
+ln_CD|lingála (Republíki ya Kongó Demokratíki)|Lingala (Congo - Kinshasa)|1
+lo_LA|ລາວ (ລາວ)|Lao (Laos)|0
+lt_LT|lietuvių (Lietuva)|Lithuanian (Lithuania)|0
+lv_LV|latviešu (Latvija)|Latvian (Latvia)|0
+lzh_TW|文言|Literary Chinese (Taiwan)|0
+mag_IN|मगही|Magahi (India)|0
+mai_IN|मैथिली (भारत)|Maithili (India)|0
+mai_NP|मैथिली (NP)|mai_NP|0
+mfe_MU|kreol morisien (Moris)|Morisyen (Mauritius)|1
+mg_MG|Malagasy (Madagasikara)|Malagasy (Madagascar)|1
+mhr_RU|Олык марий|Eastern Mari (Russia)|0
+mi_NZ|Māori (Aotearoa)|Māori (New Zealand)|0
+miq_NI|Mískitu|Mískito (Nicaragua)|1
+mjw_IN|Karbi|Karbi (India)|1
+mk_MK|македонски (Северна Македонија)|Macedonian (North Macedonia)|0
+ml_IN|മലയാളം (ഇന്ത്യ)|Malayalam (India)|0
+mn_MN|монгол (Монгол)|Mongolian (Mongolia)|0
+mni_IN|মৈতৈলোন্ (বাংলা, ইন্দিয়া)|Manipuri (Bangla, India)|0
+mnw_MM|ဘာသာမန်|Mon (Myanmar)|0
+mr_IN|मराठी (भारत)|Marathi (India)|0
+ms_MY|Melayu (Malaysia)|Malay (Malaysia)|1
+mt_MT|Malti (Malta)|Maltese (Malta)|1
+my_MM|မြန်မာ (မြန်မာ)|Burmese (Myanmar (Burma))|0
+nan_TW|閩南語|Min Nan Chinese (Taiwan)|0
+nan_TW@latin|nan_TW [latin]|nan_TW [latin]|1
+nb_NO|norsk bokmål (Norge)|Norwegian Bokmål (Norway)|1
+nds_DE|Neddersass’sch (Düütschland)|Low German (Germany)|0
+nds_NL|Neddersass’sch (Nedderlannen)|Low German (Netherlands)|0
+ne_NP|नेपाली (नेपाल)|Nepali (Nepal)|0
+nhn_MX|Nahuatl|Central Nahuatl (Mexico)|1
+niu_NU|Vagahau Niue|Niuean (Niue)|1
+niu_NZ|Vagahau Niue|Niuean (New Zealand)|1
+nl_AW|Nederlands (Aruba)|Dutch (Aruba)|1
+nl_BE|Nederlands (België)|Dutch (Belgium)|1
+nl_NL|Nederlands (Nederland)|Dutch (Netherlands)|1
+nn_NO|norsk nynorsk (Noreg)|Norwegian Nynorsk (Norway)|1
+nr_ZA|isiNdebele|South Ndebele (South Africa)|1
+nso_ZA|Sesotho sa Leboa (Afrika Borwa)|Northern Sotho (South Africa)|1
+oc_FR|occitan (França)|Occitan (France)|1
+om_ET|Oromoo (Itoophiyaa)|Oromo (Ethiopia)|1
+om_KE|Oromoo (Keeniyaa)|Oromo (Kenya)|1
+or_IN|ଓଡ଼ିଆ (ଭାରତ)|Odia (India)|0
+os_RU|ирон (Уӕрӕсе)|Ossetic (Russia)|0
+pa_IN|ਪੰਜਾਬੀ (ਗੁਰਮੁਖੀ, ਭਾਰਤ)|Punjabi (Gurmukhi, India)|0
+pa_PK|پنجابی (عربی, پاکستان)|Punjabi (Arabic, Pakistan)|0
+pap_AW|Papiamentu (Aruba)|Papiamento (Aruba)|1
+pap_CW|Papiamentu (Kòrsou)|Papiamento (Curaçao)|1
+pl_PL|polski (Polska)|Polish (Poland)|1
+ps_AF|پښتو (افغانستان)|Pashto (Afghanistan)|0
+pt_BR|português (Brasil)|Portuguese (Brazil)|1
+pt_PT|português (Portugal)|Portuguese (Portugal)|1
+quz_PE|Runasimi (Perú)|Quechua (Peru)|1
+raj_IN|राजस्थानी (भारत)|Rajasthani (India)|0
+rif_MA|Tarifit (Lmuɣrib)|Riffian (Morocco)|0
+ro_RO|română (România)|Romanian (Romania)|0
+ru_RU|русский (Россия)|Russian (Russia)|0
+ru_UA|русский (Украина)|Russian (Ukraine)|0
+rw_RW|Ikinyarwanda (U Rwanda)|Kinyarwanda (Rwanda)|1
+sa_IN|संस्कृत भाषा (भारतः)|Sanskrit (India)|0
+sah_RU|саха тыла (Арассыыйа)|Yakut (Russia)|0
+sat_IN|ᱥᱟᱱᱛᱟᱲᱤ (ᱚᱞ ᱪᱤᱠᱤ, ᱤᱱᱰᱤᱭᱟ)|Santali (Ol Chiki, India)|0
+sc_IT|sardu (Itàlia)|Sardinian (Italy)|1
+sd_IN|सिन्धी (देवनागिरी, भारत)|Sindhi (Devanagari, India)|0
+sd_IN@devanagari|सिन्धी (देवनागिरी, भारत) [devanagari]|Sindhi (Devanagari, India) [devanagari]|0
+se_NO|davvisámegiella (Norga)|Northern Sami (Norway)|1
+sgs_LT|Žemaitiu|Samogitian (Lithuania)|0
+shn_MM|တႆး (မျၢၼ်ႇမႃႇ (မိူင်းမၢၼ်ႈ))|Shan (Myanmar (Burma))|0
+shs_CA|Secwepemctsín|Shuswap (Canada)|1
+si_LK|සිංහල (ශ්‍රී ලංකාව)|Sinhala (Sri Lanka)|0
+sid_ET|Sidaamu Afo (Itiyoophiya)|Sidamo (Ethiopia)|1
+sk_SK|slovenčina (Slovensko)|Slovak (Slovakia)|0
+sl_SI|slovenščina (Slovenija)|Slovenian (Slovenia)|0
+sm_WS|Gagana Samoa|Samoan (Samoa)|1
+so_DJ|Soomaali (Jabuuti)|Somali (Djibouti)|1
+so_ET|Soomaali (Itoobiya)|Somali (Ethiopia)|1
+so_KE|Soomaali (Kenya)|Somali (Kenya)|1
+so_SO|Soomaali (Soomaaliya)|Somali (Somalia)|1
+sq_AL|shqip (Shqipëri)|Albanian (Albania)|1
+sq_MK|shqip (Maqedonia e Veriut)|Albanian (North Macedonia)|1
+sr_ME|srpski (latinica, Crna Gora)|Serbian (Latin, Montenegro)|1
+sr_RS|српски (ћирилица, Србија)|Serbian (Cyrillic, Serbia)|0
+sr_RS@latin|српски (ћирилица, Србија) [latin]|Serbian (Cyrillic, Serbia) [latin]|0
+ss_ZA|siSwati|Swati (South Africa)|1
+ssy_ER|Saho (Eretria)|Saho (Eritrea)|1
+st_ZA|Sesotho (Afrika Borwa)|Southern Sotho (South Africa)|1
+su_ID|Basa Sunda (Latin, Indonesia)|Sundanese (Latin, Indonesia)|1
+sv_FI|svenska (Finland)|Swedish (Finland)|1
+sv_SE|svenska (Sverige)|Swedish (Sweden)|1
+sw_KE|Kiswahili (Kenya)|Swahili (Kenya)|1
+sw_TZ|Kiswahili (Tanzania)|Swahili (Tanzania)|1
+syr|ܣܘܪܝܝܐ|Syriac|0
+szl_PL|ślōnski (Polska)|Silesian (Poland)|0
+ta_IN|தமிழ் (இந்தியா)|Tamil (India)|0
+ta_LK|தமிழ் (இலங்கை)|Tamil (Sri Lanka)|0
+tcy_IN|ತುಳು|Tulu (India)|0
+te_IN|తెలుగు (భారతదేశం)|Telugu (India)|0
+tg_TJ|тоҷикӣ (Тоҷикистон)|Tajik (Tajikistan)|0
+th_TH|ไทย (ไทย)|Thai (Thailand)|0
+the_NP|थारू|Tharu (Nepal)|0
+ti_ER|ትግርኛ (ኤርትራ)|Tigrinya (Eritrea)|0
+ti_ET|ትግርኛ (ኢትዮጵያ)|Tigrinya (Ethiopia)|0
+tig_ER|ትግረ (ኤርትራ)|Tigre (Eritrea)|0
+tk_TM|türkmen dili (Türkmenistan)|Turkmen (Turkmenistan)|1
+tl_PH|Filipino (Pilipinas)|Filipino (Philippines)|1
+tn_ZA|Setswana (Aforika Borwa)|Tswana (South Africa)|1
+to_TO|lea fakatonga (Tonga)|Tongan (Tonga)|1
+tok|toki pona|Toki Pona|1
+tpi_PG|Tok Pisin (Papua Niugini)|Tok Pisin (Papua New Guinea)|1
+tr_CY|Türkçe (Kıbrıs)|Turkish (Cyprus)|0
+tr_TR|Türkçe (Türkiye)|Turkish (Türkiye)|1
+ts_ZA|Xitsonga|Tsonga (South Africa)|1
+tt_RU|татар (Россия)|Tatar (Russia)|0
+tt_RU@iqtelif|татар (Россия) [iqtelif]|Tatar (Russia) [iqtelif]|0
+ug_CN|ئۇيغۇرچە (جۇڭگو)|Uyghur (China)|0
+uk_UA|українська (Україна)|Ukrainian (Ukraine)|0
+unm_US|Lenape|Unami (United States)|1
+ur_IN|اردو (بھارت)|Urdu (India)|0
+ur_PK|اردو (پاکستان)|Urdu (Pakistan)|0
+uz_UZ|o‘zbek (lotin, Oʻzbekiston)|Uzbek (Latin, Uzbekistan)|0
+uz_UZ@cyrillic|o‘zbek (lotin, Oʻzbekiston) [cyrillic]|Uzbek (Latin, Uzbekistan) [cyrillic]|0
+ve_ZA|Tshivenḓa|Venda (South Africa)|0
+vi_VN|Tiếng Việt (Việt Nam)|Vietnamese (Vietnam)|0
+wa_BE|walon|Walloon (Belgium)|1
+wae_CH|Walser (Schwiz)|Walser (Switzerland)|1
+wal_ET|ወላይታቱ (ኢትዮጵያ)|Wolaytta (Ethiopia)|0
+wo_SN|Wolof (Senegaal)|Wolof (Senegal)|1
+xh_ZA|IsiXhosa (EMzantsi Afrika)|Xhosa (South Africa)|1
+yi_US|ייִדיש (US)|yi_US|0
+yo_NG|Èdè Yorùbá (Nàìjíríà)|Yoruba (Nigeria)|1
+yue_HK|粵語 (繁體, 中國香港特別行政區)|Cantonese (Traditional, Hong Kong SAR China)|0
+yuw_PG|Yau|Yau (Papua New Guinea)|1
+zgh_MA|ⵜⴰⵎⴰⵣⵉⵖⵜ (ⵍⵎⵖⵔⵉⴱ)|Standard Moroccan Tamazight (Morocco)|0
+zh_CN|中文 (简体, 中国)|Chinese (Simplified, China)|0
+zh_HK|中文 (繁體字, 中國香港特別行政區)|Chinese (Traditional, Hong Kong SAR China)|0
+zh_SG|中文 (简体, 新加坡)|Chinese (Simplified, Singapore)|0
+zh_TW|中文 (繁體, 台灣)|Chinese (Traditional, Taiwan)|0
+zu_ZA|isiZulu (iNingizimu Afrika)|Zulu (South Africa)|1
+NAMESEOF
+)
+declare -A LNAME LENG LOK
+while IFS='|' read -r k n e ok; do [ -n "$k" ] && { LNAME["$k"]="$n"; LENG["$k"]="$e"; LOK["$k"]="$ok"; }; done <<< "$LOCALE_NAMES"
+# xterm/kmscon render every script; a bare linux console only does latin-1, so there we show the
+# native name when it fits and the english name when it doesn't.
+NATIVE_OK=0
+{ [ -n "$DISPLAY" ] || [ -n "$KMSCON_SEAT" ] || [ "$HOLLOW_KMS" = 1 ]; } && NATIVE_OK=1
+LOCALE_LIST=()
+while IFS= read -r base; do
+    [ -z "$base" ] && continue
+    if [ -n "${LNAME[$base]}" ] && { [ "$NATIVE_OK" = 1 ] || [ "${LOK[$base]}" = 1 ]; }; then
+        LOCALE_LIST+=("${base}.UTF-8" "${LNAME[$base]}")
+    elif [ -n "${LENG[$base]}" ]; then
+        LOCALE_LIST+=("${base}.UTF-8" "${LENG[$base]}")
+    else
+        LOCALE_LIST+=("${base}.UTF-8" "$base")
+    fi
+done < <(grep -E '^#?[a-z]{2,3}_[A-Z]{2}(@[a-z]+)?(\.UTF-8)? +UTF-8' /etc/default/libc-locales 2>/dev/null \
+         | sed 's/^#[[:space:]]*//' | awk '{print $1}' | sed 's/\.UTF-8//' | sort -u)
+
+# fallback if file not found or empty
+if [ ${#LOCALE_LIST[@]} -eq 0 ]; then
+    LOCALE_LIST=("en_US.UTF-8" "English (United States)")
+fi
+
+LOCALE=$(d --title "locale" --default-item "en_US.UTF-8" \
+    --menu "\nselect your system locale:\n" \
+    20 60 12 "${LOCALE_LIST[@]}" \
+    3>&1 1>&2 2>&3) || LOCALE="en_US.UTF-8"
+log "LOCALE selected: $LOCALE"
+
+# keyboard layout
+KEYMAP_LIST=()
+while IFS= read -r km; do
+    name=$(basename "$km" .map.gz)
+    KEYMAP_LIST+=("$name" "$name")
+done < <(find /usr/share/kbd/keymaps -name "*.map.gz" 2>/dev/null | sort)
+
+# fallback
+if [ ${#KEYMAP_LIST[@]} -eq 0 ]; then
+    KEYMAP_LIST=(
+        "us"      "us (qwerty)"
+        "uk"      "uk"
+        "de"      "german"
+        "fr"      "french (azerty)"
+        "es"      "spanish"
+        "ru"      "russian"
+        "dvorak"  "dvorak"
+        "colemak" "colemak"
+        "no"      "norwegian"
+        "se"      "swedish"
+        "fi"      "finnish"
+    )
+fi
+
+KEYMAP=$(d --title "keyboard layout" \
+    --menu "\nselect your keyboard layout:\n" \
+    20 60 12 "${KEYMAP_LIST[@]}" \
+    3>&1 1>&2 2>&3) || KEYMAP="us"
+log "KEYMAP selected: $KEYMAP"
+
+# timezone
+# custom timezone helpers (no zic on the live iso, so we write the tzfile ourselves)
+tz_be32() { local v=$(( $1 & 0xFFFFFFFF )); printf "$(printf '\\x%02x\\x%02x\\x%02x\\x%02x' $((v>>24&255)) $((v>>16&255)) $((v>>8&255)) $((v&255)))"; }
+
+# minutes -> "[-]H[:MM]"
+tz_hm() { local m=$1 s=""; [ "$m" -lt 0 ] && { s="-"; m=$(( -m )); }; if [ $((m % 60)) -eq 0 ]; then echo "${s}$((m / 60))"; else printf '%s%d:%02d\n' "$s" $((m / 60)) $((m % 60)); fi; }
+
+# minutes east of utc -> abbreviation like +03 / -0330
+tz_abbr() { local m=$1 s="+"; [ "$m" -lt 0 ] && { s="-"; m=$(( -m )); }; if [ $((m % 60)) -eq 0 ]; then printf '%s%02d\n' "$s" $((m / 60)); else printf '%s%02d%02d\n' "$s" $((m / 60)) $((m % 60)); fi; }
+
+# tz_posix <std_off_min_east> <dst_shift_min|0> <start_rule> <end_rule>  -> posix tz string
+tz_posix() {
+    local off=$1 shift=$2 start=$3 end=$4
+    if [ "$shift" -eq 0 ]; then
+        [ "$off" -eq 0 ] && { echo "UTC0"; return; }
+        echo "<$(tz_abbr "$off")>$(tz_hm $(( -off )))"
+    else
+        local doff=$(( off + shift ))
+        echo "<$(tz_abbr "$off")>$(tz_hm $(( -off )))<$(tz_abbr "$doff")>$(tz_hm $(( -doff ))),${start},${end}"
+    fi
+}
+
+# tz_write <posix> <std_abbr> <std_off_seconds> <outfile>
+# minimal tzif v2: one dummy transition far in the past so glibc falls through to the footer rule
+tz_write() {
+    local posix=$1 abbr=$2 off=$3 out=$4 alen
+    alen=$(( ${#abbr} + 1 ))
+    mkdir -p "$(dirname "$out")"
+    {
+        printf 'TZif2'; printf '\x00%.0s' {1..15}
+        tz_be32 0; tz_be32 0; tz_be32 0; tz_be32 1; tz_be32 1; tz_be32 "$alen"
+        tz_be32 -2147483648; printf '\x00'
+        tz_be32 "$off"; printf '\x00\x00'
+        printf '%s\x00' "$abbr"
+        printf 'TZif2'; printf '\x00%.0s' {1..15}
+        tz_be32 0; tz_be32 0; tz_be32 0; tz_be32 1; tz_be32 1; tz_be32 "$alen"
+        printf '\xff\xff\xff\xff\x80\x00\x00\x00'; printf '\x00'
+        tz_be32 "$off"; printf '\x00\x00'
+        printf '%s\x00' "$abbr"
+        printf '\n%s\n' "$posix"
+    } > "$out"
+}
+
+# asks for one dst rule (month / week / weekday / time). result in TZ_RULE. returns 1 on cancel.
+tz_ask_rule() {
+    local title=$1 out m w wd t h mi
+    while true; do
+        out=$(d --title "$title" --form \
+"\nmonth    1-12\nweek     1-5  (5 = last)\nweekday  0=sun 1=mon 2=tue 3=wed 4=thu 5=fri 6=sat\ntime     hh:mm on your clock when the change happens\n" \
+            17 62 4 \
+            "month   :" 1 1 "$2" 1 12 4 2 \
+            "week    :" 2 1 "$3" 2 12 4 1 \
+            "weekday :" 3 1 "$4" 3 12 4 1 \
+            "time    :" 4 1 "$5" 4 12 8 5 \
+            3>&1 1>&2 2>&3) || return 1
+        { read -r m; read -r w; read -r wd; read -r t; } <<< "$out"
+        m=${m// /}; w=${w// /}; wd=${wd// /}; t=${t// /}
+        if [[ $m =~ ^[0-9]{1,2}$ && $w =~ ^[1-5]$ && $wd =~ ^[0-6]$ \
+              && $t =~ ^([0-9]|[01][0-9]|2[0-3])(:([0-5][0-9]))?$ ]] \
+           && [ $((10#$m)) -ge 1 ] && [ $((10#$m)) -le 12 ]; then
+            h=$((10#${BASH_REMATCH[1]})); mi=$((10#${BASH_REMATCH[3]:-0}))
+            TZ_RULE="M$((10#$m)).$w.$wd/$(tz_hm $((h * 60 + mi)))"
+            return 0
+        fi
+        d --title "invalid" --msgbox "\nsomething in that rule is out of range. check the month, week, weekday and time." 8 60
+    done
+}
+
+TZ_POSIX=""; TZ_ABBR=""; TZ_OFFSEC=0; TIMEZONE_LABEL=""
+
+while true; do
+    TZ_MODE=$(d --title "timezone" --menu \
+"\nhow do you want to set your timezone?\n\na utc offset only says how many hours you are from utc, nothing about where you are. a city names your region.\n" \
+        16 72 2 \
+        "offset" "utc offset (recommended)" \
+        "city"   "pick a city (reveals your region)" \
+        3>&1 1>&2 2>&3) && break
+    quit_or_retry
+done
+
+if [ "$TZ_MODE" = "offset" ]; then
+    while true; do
+        TZ_IN=$(d --title "utc offset" --inputbox \
+"\nhours from utc, e.g.   0   2   -5   5:30   -3:30\n(anything from -12 to +14)\n" 11 56 "0" 3>&1 1>&2 2>&3) || { quit_or_retry; continue; }
+        TZ_IN=${TZ_IN// /}
+        if [[ $TZ_IN =~ ^([+-]?)([0-9]{1,2})(:([0-5][0-9]))?$ ]]; then
+            TZ_OFFMIN=$(( 10#${BASH_REMATCH[2]} * 60 + 10#${BASH_REMATCH[4]:-0} ))
+            [ "${BASH_REMATCH[1]}" = "-" ] && TZ_OFFMIN=$(( -TZ_OFFMIN ))
+            [ "$TZ_OFFMIN" -ge -720 ] && [ "$TZ_OFFMIN" -le 840 ] && break
+        fi
+        d --title "invalid" --msgbox "\nthat isn't a valid offset. try 0, 2, -5 or 5:30 (between -12 and +14)." 8 58
+    done
+
+    TZ_DST=$(d --title "daylight saving" --menu \
+"\ndoes your clock change for daylight saving?\n\nthis is optional. pick 'none' to skip, you can change it later." \
+        18 76 6 \
+        "none"   "no daylight saving (default)" \
+        "us"     "us / canada: 2nd sun mar to 1st sun nov, 02:00" \
+        "eu"     "eu / uk: last sun mar to last sun oct, 01:00 utc" \
+        "au"     "australia (south-east): 1st sun oct to 1st sun apr" \
+        "nz"     "new zealand: last sun sep to 1st sun apr" \
+        "custom" "enter the dates yourself" \
+        3>&1 1>&2 2>&3) || TZ_DST="none"
+
+    TZ_SHIFT=0; TZ_START=""; TZ_END=""
+    case "$TZ_DST" in
+        us) TZ_SHIFT=60; TZ_START="M3.2.0";  TZ_END="M11.1.0" ;;
+        eu) TZ_SHIFT=60; TZ_START="M3.5.0/$(tz_hm $((60 + TZ_OFFMIN)))"; TZ_END="M10.5.0/$(tz_hm $((120 + TZ_OFFMIN)))" ;;
+        au) TZ_SHIFT=60; TZ_START="M10.1.0"; TZ_END="M4.1.0/3" ;;
+        nz) TZ_SHIFT=60; TZ_START="M9.5.0";  TZ_END="M4.1.0/3" ;;
+        custom)
+            while true; do
+                TZ_SH_IN=$(d --title "daylight saving" --inputbox \
+"\nhow many minutes does the clock move forward?\n(usually 60)\n" 10 52 "60" 3>&1 1>&2 2>&3) || { TZ_DST="none"; break; }
+                TZ_SH_IN=${TZ_SH_IN// /}
+                if [[ $TZ_SH_IN =~ ^[0-9]{1,3}$ ]] && [ $((10#$TZ_SH_IN)) -ge 1 ] && [ $((10#$TZ_SH_IN)) -le 180 ]; then
+                    TZ_SHIFT=$((10#$TZ_SH_IN)); break
+                fi
+                d --title "invalid" --msgbox "\nenter a number of minutes between 1 and 180." 7 50
+            done
+            if [ "$TZ_DST" = "custom" ]; then
+                if tz_ask_rule "daylight saving STARTS" 3 2 0 "02:00"; then
+                    TZ_START=$TZ_RULE
+                    if tz_ask_rule "daylight saving ENDS" 11 1 0 "02:00"; then
+                        TZ_END=$TZ_RULE
+                    else TZ_DST="none"; fi
+                else TZ_DST="none"; fi
+            fi
+            ;;
+    esac
+    [ "$TZ_DST" = "none" ] && TZ_SHIFT=0
+
+    TZ_POSIX=$(tz_posix "$TZ_OFFMIN" "$TZ_SHIFT" "$TZ_START" "$TZ_END")
+    TZ_ABBR=$(tz_abbr "$TZ_OFFMIN"); [ "$TZ_POSIX" = "UTC0" ] && TZ_ABBR="UTC"
+    TZ_OFFSEC=$(( TZ_OFFMIN * 60 ))
+    TIMEZONE="Hollow/Custom"
+    if [ "$TZ_OFFMIN" -ge 0 ]; then TIMEZONE_LABEL="UTC+$(tz_hm "$TZ_OFFMIN")"; else TIMEZONE_LABEL="UTC$(tz_hm "$TZ_OFFMIN")"; fi
+    [ "$TZ_DST" != "none" ] && TIMEZONE_LABEL="$TIMEZONE_LABEL, dst ($TZ_DST)"
+    log "TIMEZONE custom: $TIMEZONE_LABEL posix=$TZ_POSIX"
+else
+    # cities only (Region/City), one column, with the current utc offset next to each
+    TZ_LIST=("UTC" "utc+00:00")
+    while IFS= read -r tz; do
+        TZ_LIST+=("$tz" "utc$(TZ="$tz" date +%:z 2>/dev/null)")
+    done < <(find /usr/share/zoneinfo -type f 2>/dev/null | sed 's|/usr/share/zoneinfo/||' | grep -E '^(Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)/' | sort)
+
+    # fallback
+    if [ ${#TZ_LIST[@]} -le 2 ]; then
+        TZ_LIST=(
+            "UTC"                  "utc"
+            "Europe/London"        "uk / london"
+            "Europe/Oslo"          "norway / oslo"
+            "Europe/Berlin"        "germany / berlin"
+            "Europe/Paris"         "france / paris"
+            "America/New_York"     "us east / new york"
+            "America/Chicago"      "us central / chicago"
+            "America/Denver"       "us mountain / denver"
+            "America/Los_Angeles"  "us west / los angeles"
+            "Asia/Tokyo"           "japan / tokyo"
+            "Asia/Shanghai"        "china / shanghai"
+            "Australia/Sydney"     "australia / sydney"
+        )
+    fi
+
+    while true; do
+        TIMEZONE=$(d --title "timezone" \
+            --menu "\nselect your city:\n" \
+            20 70 12 "${TZ_LIST[@]}" \
+            3>&1 1>&2 2>&3) && break
+        quit_or_retry
+    done
+    TIMEZONE_LABEL="$TIMEZONE"
+fi
+log "TIMEZONE selected: $TIMEZONE"
+
+# user setup
+while true; do
+    USERNAME=$(d --title "create user" \
+        --inputbox "\nenter your username (lowercase, no spaces):\n" \
+        9 50 3>&1 1>&2 2>&3)
+    if [ $? -ne 0 ]; then quit_or_retry; continue; fi
+    [[ "$USERNAME" =~ ^[a-z][a-z0-9_-]*$ ]] && break
+    d --title "invalid" --msgbox "\ninvalid username. use lowercase letters, numbers, - or _ only." 8 55
+done
+log "USERNAME selected: $USERNAME"
+
+while true; do
+    PASSWORD=$(d --title "create user" \
+        --passwordbox "\nenter a password for $USERNAME:\n" \
+        9 50 3>&1 1>&2 2>&3)
+    if [ $? -ne 0 ]; then quit_or_retry; continue; fi
+    PASSWORD2=$(d --title "create user" \
+        --passwordbox "\nconfirm password:\n" \
+        9 50 3>&1 1>&2 2>&3)
+    if [ $? -ne 0 ]; then quit_or_retry; continue; fi
+    [ "$PASSWORD" = "$PASSWORD2" ] && [ -n "$PASSWORD" ] && break
+    d --title "mismatch" --msgbox "\npasswords don't match or were empty. try again." 7 45
+done
+log "password set for $USERNAME"
+
+while true; do
+    HOSTNAME=$(d --title "hostname" \
+        --inputbox "\nenter a hostname for this machine:\n" \
+        9 50 "hollow" 3>&1 1>&2 2>&3) && break
+    quit_or_retry
+done
+log "HOSTNAME selected: $HOSTNAME"
+
+# init system
+INIT=$(d --title "init system" \
+    --menu \
+"\nchoose an init system.\n
+\Zb\Z1fuck systemd.\Zn it is not, and will never be, an option here.\n
+  arrow keys to navigate  |  enter to confirm\n" \
+    16 65 2 \
+    "runit"  "runit   (default, void native, fast, simple)" \
+    "dinit"  "dinit   (dependency-based, modern, sane)" \
+    3>&1 1>&2 2>&3) || INIT="runit"
+log "INIT selected: $INIT"
+
+# DE/WM
+while true; do
+    DE=$(d --title "desktop environment" \
+        --menu \
+"\nchoose a desktop environment.\n
+\Zb\Z2recommended:\Zn  hde (hollow's own desktop, wayland)\n
+  arrow keys to navigate  |  enter to confirm\n" \
+        14 70 3 \
+        "hde"        "hde           \Zb\Z2[recommended]\Zn  hollow's own desktop (wayland)" \
+        "xfce"       "xfce          vanilla, pre-installed, fast, stable" \
+        "none"       "none          just a shell, no gui" \
+        3>&1 1>&2 2>&3) || { quit_or_retry; continue; }
+    break
+done
+log "DE selected: $DE"
+
+# terminal
+TERMINAL=$(d --title "terminal emulator" \
+    --menu "\nchoose a terminal emulator:\n" \
+    16 60 7 \
+    "xfce4-terminal" "xfce terminal  (default)" \
+    "kitty"          "kitty          (fast, gpu-accelerated)" \
+    "alacritty"      "alacritty      (gpu-accelerated, minimal)" \
+    "foot"           "foot           (wayland native, minimal)" \
+    "wezterm"        "wezterm        (gpu, lua config, feature-rich)" \
+    "st"             "st             (suckless, minimal)" \
+    "xterm"          "xterm          (classic, always works)" \
+    3>&1 1>&2 2>&3) || TERMINAL="xfce4-terminal"
+log "TERMINAL selected: $TERMINAL"
+
+# browser
+while true; do
+    BROWSER=$(d --title "browser" \
+        --menu "\nchoose a browser:\n" \
+        14 55 6 \
+        "librewolf" "librewolf  (recommended, firefox-based, privacy)" \
+        "firefox"   "firefox    (mainstream, decent privacy)" \
+        "chromium"  "chromium   (open source chrome base)" \
+        "tor"       "tor browser (maximum anonymity)" \
+        "none"      "none" \
+        3>&1 1>&2 2>&3) && break
+    quit_or_retry
+done
+log "BROWSER selected: $BROWSER"
+
+# extras (online only: they are downloaded during the install)
+if [ "${HOLLOW_ONLINE:-0}" != 1 ]; then
+    EXTRAS=""
+    d --title "offline" --msgbox \
+"\nyou are offline, extra apps will be unavailable until your internet comes back.\n" 9 64
+else
+while true; do
+    EXTRAS=$(d --title "extra software" \
+        --checklist \
+"\nselect extra software to install.\n
+  space to toggle  |  enter to confirm\n" \
+        34 70 22 \
+        "keepassxc"        "keepassxc       password manager"             on  \
+        "tor-browser"      "tor browser     anonymous browsing"           on  \
+        "mullvad"          "mullvad vpn     requires hollow.rocks repo"  off \
+        "simplex"          "simpleX         private messaging, no user ids" off \
+        "session"          "session         private messaging (hollow.rocks repo)" off \
+        "element"          "element         matrix / decentralised chat"  off \
+        "thunderbird"      "thunderbird     email client"                 off \
+        "veracrypt"        "veracrypt       disk encryption gui"          off \
+        "metadata-cleaner" "metadata cleaner  scrub file metadata"        on  \
+        "onionshare"       "onionshare      share files over tor"         off \
+        "kleopatra"        "kleopatra       gpg key manager gui"          off \
+        "obsidian"         "obsidian        markdown notes (flatpak)"     off \
+        "kwrite"           "kwrite          simple text editor"           on  \
+        "vlc"              "vlc             media player"                 off \
+        "gimp"             "gimp            image editor"                 off \
+        "inkscape"         "inkscape        vector graphics editor"       off \
+        "libreoffice"      "libreoffice     office suite"                 off \
+        "vscodium"         "vscodium        code editor (no telemetry)"   off \
+        "neovim"           "neovim          terminal text editor"         on  \
+        "htop"             "htop            process monitor"              on  \
+        "git"              "git             version control"              on  \
+        "rsync"            "rsync           file sync / backup"           on  \
+        "curl"             "curl            command line http tool"       on  \
+        3>&1 1>&2 2>&3) && break
+    quit_or_retry
+done
+fi
+log "EXTRAS selected: $EXTRAS"
+
+# parse checklist output into a clean array
+read -ra EXTRAS_ARR <<< "$(echo "$EXTRAS" | tr -d '"')"
+
+# if mullvad selected, ensure hollow repo is enabled
+if printf '%s\n' "${EXTRAS_ARR[@]}" | grep -q "^mullvad$"; then
+    if ! echo "$REPOS" | grep -q "hollow"; then
+        REPOS="$REPOS \"hollow\""
+        d --title "mullvad" --msgbox \
+"\nmullvad vpn requires the hollow.rocks repository.\n\nit has been automatically added to your repo selection." 9 58
+    fi
+fi
+
+# if session selected, ensure hollow repo is enabled
+if printf '%s\n' "${EXTRAS_ARR[@]}" | grep -q "^session$"; then
+    if ! echo "$REPOS" | grep -q "hollow"; then
+        REPOS="$REPOS \"hollow\""
+        d --title "session" --msgbox \
+"\nsession requires the hollow.rocks repository.\n\nit has been automatically added to your repo selection." 9 58
+    fi
+fi
+
+# shell
+SHELL_CHOICE=$(d --title "default shell" \
+    --menu "\nchoose a default shell for $USERNAME:\n" \
+    14 50 5 \
+    "bash" "bash     (default, universally available)" \
+    "zsh"  "zsh      (powerful, popular, oh-my-zsh friendly)" \
+    "fish" "fish     (user-friendly, autosuggestions)" \
+    "nu"   "nushell  (modern, structured data shell)" \
+    "dash" "dash     (minimal posix shell, very fast)" \
+    3>&1 1>&2 2>&3) || SHELL_CHOICE="bash"
+log "SHELL_CHOICE selected: $SHELL_CHOICE"
+
+case "$SHELL_CHOICE" in
+    nu)   SHELL_BIN="/usr/bin/nu" ;;
+    dash) SHELL_BIN="/bin/dash" ;;
+    *)    SHELL_BIN="/bin/$SHELL_CHOICE" ;;
+esac
+
+# summary
+d --title "summary — please review everything" --msgbox \
+"
+disk       : $TARGET_DISK ($TARGET_SIZE) — all data erased
+table      : $PTTYPE
+filesystem : $FSTYPE
+encryption : luks2 (always on)
+swap       : ${SWAP_SIZE}mb
+hostname   : $HOSTNAME
+user       : $USERNAME
+locale     : $LOCALE
+keymap     : $KEYMAP
+timezone   : $TIMEZONE_LABEL
+init       : $INIT
+de / wm    : $DE
+terminal   : $TERMINAL
+browser    : $BROWSER
+shell      : $SHELL_CHOICE
+repos      : $REPOS
+extras     : ${EXTRAS_ARR[*]}
+" 26 68
+
+confirm "are you happy with everything?" \
+"this is your absolute last chance to go back and change something.
+
+once you confirm, $TARGET_DISK will be wiped and installation begins.
+
+the install log will be available at:
+  $LOGFILE
+
+proceed with installation?" 13 || exit 1
+
+log "user confirmed final summary — beginning installation"
+
+# ── secure boot (uefi only) ───────────────────────────────────────────────────
+# the system is unmounted by the time the complete screen shows, so the question is
+# asked here and acted on inside the install. keys are NOT enrolled by the installer:
+# it installs sbctl + hollow-secureboot and leaves the exact first-boot step.
+SB_MODE="no"
+if [ -d /sys/firmware/efi ]; then
+    while :; do
+        SB_CHOICE=$(d --title "secure boot" --menu \
+"\nenroll secure boot keys (PK) for maximum security?\n
+hollow will make your own keys, sign the kernel with them, and enroll them in your firmware. after that the firmware only boots things you signed.\n
+this \Z1\ZbWILL\Zn break windows 11 booting (thankfully). it also removes microsoft's keys, so some hardware with signed option roms (some gpus and network cards) may not start before the os loads.\n
+if you skip this, hollow still works, but you lose some security features: nothing checks the kernel and initramfs before they run, and kernel lockdown cannot switch on by itself.\n
+your firmware must be in setup mode (platform key cleared) for enrolling to work." 28 74 4 \
+            "yes"  "yes, enroll my keys" \
+            "keep" "yes, but keep microsoft's keys" \
+            "no"   "not now" \
+            "docs" "read the docs" \
+            3>&1 1>&2 2>&3) || SB_CHOICE="no"
+        if [ "$SB_CHOICE" = "docs" ]; then
+            d --title "secure boot docs" --msgbox "\nthe secure boot docs are not written yet. they arrive with hollow v1.0 at:\n\n  hollow.rocks/docs/secure-boot\n\nyou can pick \"not now\" and enroll later." 12 60
+            continue
+        fi
+        SB_MODE="$SB_CHOICE"; break
+    done
+fi
+log "secure boot choice: $SB_MODE"
+
+# show log in background with watch
+# open a second tty to tail the log
+if command -v openvt >/dev/null 2>&1; then
+    openvt -c 2 -f -- bash -c "clear; echo '=== hollow linux Install Log ==='; echo 'Switch back: Alt+F1'; echo ''; tail -f $LOGFILE" &
+    d --title "install log" --msgbox \
+"\nthe install log is streaming live on \Zb\Z3tty2\Zn.\n\nswitch to it at any time with \Zbalt+f2\Zn.\nswitch back with \Zbalt+f1\Zn.\n\ninstallation will now begin..." 12 58
+fi
+
+# live dns
+# the live iso's resolv.conf points at 127.0.0.1 (dnscrypt-proxy), which isn't running in the live
+# env, and networkmanager is set to dns=none, so nothing resolves (curl: could not resolve host).
+# for the install only: use the dns the dhcp lease gave networkmanager (no hardcoded public resolver
+# unless there is nothing else). the installed system gets the hardened file back at cleanup.
+HARDENED_RESOLV=$'nameserver 127.0.0.1\noptions edns0'
+ensure_dns() {
+    getent hosts hollow.rocks >/dev/null 2>&1 && return 0
+    local ns
+    ns=$(nmcli -t -f IP4.DNS device show 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -n 2)
+    [ -z "$ns" ] && ns="9.9.9.9"
+    chattr -i /etc/resolv.conf 2>/dev/null || true
+    { for n in $ns; do echo "nameserver $n"; done; } > /etc/resolv.conf
+    log "live dns was dead, using: $(echo $ns)"
+}
+
+# install
+(
+trap '[ $? -ne 0 ] && [ ! -f "$FAILFLAG" ] && echo "an install step failed, see the log lines below" > "$FAILFLAG"' EXIT
+# wipe
+echo "3"; echo "# Wiping disk..."
+umount -R /mnt >/dev/null 2>&1 || true; zpool export -a >/dev/null 2>&1 || true; swapoff -a >/dev/null 2>&1 || true; cryptsetup close hollowroot >/dev/null 2>&1 || true
+log "Wiping $TARGET_DISK"
+wipefs -af "$TARGET_DISK" >> "$LOGFILE" 2>&1 || { echo "100"; echo "# FAILED: wipefs"; sleep 2; exit 1; }
+sleep 1
+
+# partitioning
+case "$FSTYPE" in ext4|btrfs|xfs) PFS="$FSTYPE" ;; *) PFS="ext4" ;; esac  # label for the partition table only, zfs is not a valid label
+echo "6"; echo "# Partitioning $TARGET_DISK ($PTTYPE)..."
+log "Partitioning $TARGET_DISK as $PTTYPE"
+
+pt() {
+    parted -s "$TARGET_DISK" "$@" >> "$LOGFILE" 2>&1 || bail "parted $* failed (fstype=[$FSTYPE] swap=[$SWAP_SIZE])"
+}
+BOOT_SIZE=1024
+if [ "$PTTYPE" = "gpt" ]; then
+    pt mklabel gpt
+    pt mkpart ESP fat32 1MiB 513MiB
+    pt set 1 esp on
+    pt mkpart boot ext4 513MiB "$((513 + BOOT_SIZE))MiB"
+    NEXT_START=$((513 + BOOT_SIZE))
+    EFI_PART="${PART}1"
+    BOOT_PART="${PART}2"
+    NEXT_N=3
+else
+    pt mklabel msdos
+    pt mkpart primary ext4 1MiB "$((1 + BOOT_SIZE))MiB"
+    pt set 1 boot on
+    NEXT_START=$((1 + BOOT_SIZE))
+    EFI_PART=""
+    BOOT_PART="${PART}1"
+    NEXT_N=2
+fi
+if [ "$SWAP_SIZE" -gt 0 ]; then
+    pt mkpart primary linux-swap "${NEXT_START}MiB" "$((NEXT_START + SWAP_SIZE))MiB"
+    SWAP_PART="${PART}${NEXT_N}"
+    NEXT_START=$((NEXT_START + SWAP_SIZE))
+    NEXT_N=$((NEXT_N + 1))
+else
+    SWAP_PART=""
+fi
+pt mkpart primary "$PFS" "${NEXT_START}MiB" 100%
+ROOT_PART="${PART}${NEXT_N}"
+log "Layout: EFI=$EFI_PART BOOT=$BOOT_PART SWAP=$SWAP_PART ROOT=$ROOT_PART"
+
+sleep 2
+partprobe "$TARGET_DISK" >> "$LOGFILE" 2>&1 || true
+sleep 1
+log "Partitions: EFI=$EFI_PART SWAP=$SWAP_PART ROOT=$ROOT_PART"
+[ -b "$ROOT_PART" ] || { echo "100"; echo "# FAILED: root partition $ROOT_PART missing (fstype=[$FSTYPE] swap=[$SWAP_SIZE])"; log "root partition missing"; sleep 5; exit 1; }
+
+# formatting
+echo "12"; echo "# Formatting partitions..."
+log "Formatting partitions (fstype=$FSTYPE encrypt=$ENCRYPT)"
+
+if [ -n "$SWAP_PART" ]; then mkswap "$SWAP_PART" >> "$LOGFILE" 2>&1 && swapon "$SWAP_PART" >> "$LOGFILE" 2>&1 || bail "step failed at line $LINENO (see log)"; fi
+if [ -n "$EFI_PART" ]; then mkfs.fat -F32 "$EFI_PART" >> "$LOGFILE" 2>&1 || bail "step failed at line $LINENO (see log)"; fi
+mkfs.ext4 -F -L hollowboot "$BOOT_PART" >> "$LOGFILE" 2>&1 || bail "could not format the boot partition"
+
+if [ "$ENCRYPT" = "yes" ]; then
+    log "Setting up LUKS2 on $ROOT_PART"
+    echo "$LUKS_PASS" | cryptsetup luksFormat --type luks2 \
+        --pbkdf argon2id --iter-time 3000 "$ROOT_PART" >> "$LOGFILE" 2>&1 || bail "step failed at line $LINENO (see log)"
+    echo "$LUKS_PASS" | cryptsetup open "$ROOT_PART" hollowroot >> "$LOGFILE" 2>&1 || bail "step failed at line $LINENO (see log)"
+    FORMAT_TARGET="/dev/mapper/hollowroot"
+    CRYPT_DEV="$FORMAT_TARGET"
+else
+    FORMAT_TARGET="$ROOT_PART"
+fi
+
+case "$FSTYPE" in
+    ext4)  mkfs.ext4  -F "$FORMAT_TARGET" >> "$LOGFILE" 2>&1|| bail "step failed at line $LINENO (see log)" ;;
+    btrfs) mkfs.btrfs -f "$FORMAT_TARGET" >> "$LOGFILE" 2>&1|| bail "step failed at line $LINENO (see log)" ;;
+    xfs)   mkfs.xfs   -f "$FORMAT_TARGET" >> "$LOGFILE" 2>&1|| bail "step failed at line $LINENO (see log)" ;;
+    zfs)
+        log "Setting up ZFS pool"
+        zpool create -f -o ashift=12 \
+            -O acltype=posixacl -O xattr=sa \
+            -O normalization=formD -O relatime=on \
+            -O canmount=off -O mountpoint=none \
+            -o compatibility=grub2 \
+            -R /mnt \
+            hollowpool "$CRYPT_DEV" >> "$LOGFILE" 2>&1 || bail "step failed at line $LINENO (see log)"
+        zfs create -o canmount=noauto -o mountpoint=/ hollowpool/root >> "$LOGFILE" 2>&1 || bail "step failed at line $LINENO (see log)"
+        zpool set bootfs=hollowpool/root hollowpool >> "$LOGFILE" 2>&1 || bail "step failed at line $LINENO (see log)"
+        FORMAT_TARGET="hollowpool/root"
+        ;;
+esac
+
+# mounting
+echo "18"; echo "# Mounting filesystems..."
+log "Mounting $FORMAT_TARGET -> /mnt"
+
+if [ "$FSTYPE" = "zfs" ]; then
+    zfs mount hollowpool/root >> "$LOGFILE" 2>&1 || bail "step failed at line $LINENO (see log)"
+else
+    mount "$FORMAT_TARGET" /mnt >> "$LOGFILE" 2>&1 || bail "step failed at line $LINENO (see log)"
+fi
+
+mkdir -p /mnt/boot
+mount "$BOOT_PART" /mnt/boot >> "$LOGFILE" 2>&1 || bail "boot partition did not mount on /mnt/boot"
+if [ -n "$EFI_PART" ]; then
+    mkdir -p /mnt/boot/efi
+    mount "$EFI_PART" /mnt/boot/efi >> "$LOGFILE" 2>&1 || bail "step failed at line $LINENO (see log)"
+fi
+
+mountpoint -q /mnt || bail "root filesystem did not mount on /mnt"
+if [ -n "$EFI_PART" ]; then
+    mountpoint -q /mnt/boot/efi || bail "efi partition did not mount on /mnt/boot/efi"
+fi
+log "mounts verified"
+
+# repos setup on live system before copy
+echo "22"; echo "# Configuring repositories..."
+ensure_dns
+log "Enabling selected repos: $REPOS"
+
+for repo in $REPOS; do
+    repo=$(echo "$repo" | tr -d '"')
+    case "$repo" in
+        multilib)
+            xbps-install -Sy void-repo-multilib >> "$LOGFILE" 2>&1 || true ;;
+        multilib-nonfree)
+            xbps-install -Sy void-repo-multilib-nonfree >> "$LOGFILE" 2>&1 || true ;;
+        nonfree)
+            xbps-install -Sy void-repo-nonfree >> "$LOGFILE" 2>&1 || true ;;
+        hollow)
+            log "Adding hollow.rocks repo"
+            curl -fsSL https://hollow.rocks/install.sh | sh >> "$LOGFILE" 2>&1 || true ;;
+    esac
+done
+
+# install ZFS tools if needed before copy
+if [ "$FSTYPE" = "zfs" ]; then
+    echo "25"; echo "# Installing ZFS tools..."
+    log "Installing ZFS userland tools"
+    xbps-install -Sy zfs >> "$LOGFILE" 2>&1 || true
+fi
+
+# copy system
+echo "28"; echo "# Copying system files — this will take a while..."
+log "Starting rsync system copy"
+
+rsync -aAXH \
+    --info=progress2 \
+    --exclude="/dev/*" \
+    --exclude="/proc/*" \
+    --exclude="/sys/*" \
+    --exclude="/tmp/*" \
+    --exclude="/run/*" \
+    --exclude="/mnt/*" \
+    --exclude="/lost+found" \
+    --exclude="/home/oos" \
+    --exclude="/home/anon" \
+    / /mnt/ >> "$LOGFILE" 2>&1
+
+RSYNC_RC=$?
+if [ "$RSYNC_RC" -ne 0 ] && [ "$RSYNC_RC" -ne 24 ]; then
+    bail "system copy failed (rsync exit $RSYNC_RC)"
+fi
+[ -x /mnt/usr/bin/xbps-install ] || bail "system copy incomplete: /mnt/usr/bin/xbps-install missing"
+log "rsync complete"
+
+# chroot steps below need dns too: the copied resolv.conf points at 127.0.0.1. use the live one now,
+# the hardened file goes back at cleanup.
+chattr -i /mnt/etc/resolv.conf 2>/dev/null || true
+cp -L /etc/resolv.conf /mnt/etc/resolv.conf 2>/dev/null || true
+grep -q "^nameserver 127" /mnt/etc/resolv.conf && printf "nameserver 9.9.9.9\n" > /mnt/etc/resolv.conf
+
+# chroot needs /dev /proc /sys /run. rslave right after rbind so unmounting
+# under /mnt can never propagate back to the live system.
+for _fs in dev proc sys run; do
+    mkdir -p "/mnt/$_fs"
+    mount --rbind "/$_fs" "/mnt/$_fs" >> "$LOGFILE" 2>&1 || bail "could not bind /$_fs into /mnt"
+    mount --make-rslave "/mnt/$_fs" >> "$LOGFILE" 2>&1 || bail "could not make /mnt/$_fs rslave"
+done
+log "pseudo filesystems bound into /mnt"
+
+# fstab
+echo "58"; echo "# Writing fstab..."
+log "Building fstab"
+
+mkdir -p /mnt/etc
+> /mnt/etc/fstab
+
+ROOT_UUID=$(blkid -s UUID -o value "$ROOT_PART" 2>/dev/null)
+FORMAT_UUID=$(blkid -s UUID -o value "$FORMAT_TARGET" 2>/dev/null)
+
+if [ "$FSTYPE" = "zfs" ]; then
+    echo "hollowpool/root / zfs defaults 0 0" >> /mnt/etc/fstab
+elif [ "$ENCRYPT" = "yes" ]; then
+    echo "UUID=$FORMAT_UUID / $FSTYPE defaults 0 1" >> /mnt/etc/fstab
+else
+    echo "UUID=$ROOT_UUID / $FSTYPE defaults 0 1" >> /mnt/etc/fstab
+fi
+
+if [ -n "$SWAP_PART" ]; then
+    SWAP_UUID=$(blkid -s UUID -o value "$SWAP_PART")
+    echo "UUID=$SWAP_UUID none swap sw 0 0" >> /mnt/etc/fstab
+fi
+
+BOOT_UUID=$(blkid -s UUID -o value "$BOOT_PART")
+echo "UUID=$BOOT_UUID /boot ext4 defaults 0 2" >> /mnt/etc/fstab
+
+if [ -n "$EFI_PART" ]; then
+    EFI_UUID=$(blkid -s UUID -o value "$EFI_PART")
+    echo "UUID=$EFI_UUID /boot/efi vfat defaults 0 2" >> /mnt/etc/fstab
+fi
+
+echo "proc /proc proc nosuid,nodev,noexec,hidepid=2,gid=proc 0 0" >> /mnt/etc/fstab
+log "fstab written"
+
+# luks crypttab
+if [ "$ENCRYPT" = "yes" ]; then
+    log "Writing crypttab"
+    echo "hollowroot UUID=$ROOT_UUID none luks" >> /mnt/etc/crypttab
+    mkdir -p /mnt/etc/dracut.conf.d
+    echo 'add_dracutmodules+=" crypt "' > /mnt/etc/dracut.conf.d/luks.conf
+fi
+
+# hostname / timezone / locale / keymap
+echo "62"; echo "# Setting hostname, timezone, locale, keymap..."
+log "hostname=$HOSTNAME timezone=$TIMEZONE locale=$LOCALE keymap=$KEYMAP"
+
+echo "$HOSTNAME" > /mnt/etc/hostname
+if [ -n "$TZ_POSIX" ]; then
+    # custom utc offset: no zone file ships for it, so write one (see tz_write above)
+    tz_write "$TZ_POSIX" "$TZ_ABBR" "$TZ_OFFSEC" "/mnt/usr/share/zoneinfo/$TIMEZONE"
+    log "wrote custom zone /usr/share/zoneinfo/$TIMEZONE ($TIMEZONE_LABEL, posix=$TZ_POSIX)"
+fi
+ln -sf "/usr/share/zoneinfo/$TIMEZONE" /mnt/etc/localtime
+
+# locale
+echo "LANG=$LOCALE" > /mnt/etc/locale.conf
+echo "LC_ALL=$LOCALE" >> /mnt/etc/locale.conf
+# enable the locale in libc-locales
+if [ -f /mnt/etc/default/libc-locales ]; then
+    sed -i -E "s|^#[[:space:]]*(${LOCALE%.UTF-8})(\\.UTF-8)? +UTF-8|\\1\\2 UTF-8|" /mnt/etc/default/libc-locales
+fi
+chroot /mnt xbps-reconfigure -f glibc-locales >> "$LOGFILE" 2>&1 || true
+
+# keymap — rc.conf for runit/openrc, also works for others
+cat > /mnt/etc/rc.conf << RCEOF
+KEYMAP="$KEYMAP"
+FONT="Lat2-Terminus16"
+TIMEZONE="$TIMEZONE"
+HARDWARECLOCK="UTC"
+RCEOF
+
+# vconsole.conf for dracut
+echo "KEYMAP=$KEYMAP" > /mnt/etc/vconsole.conf
+
+# os-release
+rm -f /mnt/etc/os-release
+cat > /mnt/etc/os-release << 'OSEOF'
+NAME="hollow linux"
+PRETTY_NAME="hollow linux"
+ID=hollowos
+ID_LIKE=linux
+HOME_URL="https://hollowlinux.cc"
+OSEOF
+
+# repos on installed system
+echo "64"; echo "# Configuring repos on installed system..."
+log "Setting up repos inside chroot"
+
+for repo in $REPOS; do
+    repo=$(echo "$repo" | tr -d '"')
+    case "$repo" in
+        multilib)
+            chroot /mnt xbps-install -Sy void-repo-multilib >> "$LOGFILE" 2>&1 || true ;;
+        multilib-nonfree)
+            chroot /mnt xbps-install -Sy void-repo-multilib-nonfree >> "$LOGFILE" 2>&1 || true ;;
+        nonfree)
+            chroot /mnt xbps-install -Sy void-repo-nonfree >> "$LOGFILE" 2>&1 || true ;;
+        hollow)
+            chroot /mnt bash -c "curl -fsSL https://hollow.rocks/install.sh | sh" >> "$LOGFILE" 2>&1 || true ;;
+    esac
+done
+
+# install ZFS in chroot if needed
+if [ "$FSTYPE" = "zfs" ]; then
+    echo "66"; echo "# Installing ZFS in chroot..."
+    chroot /mnt xbps-install -Sy zfs-hollow >> "$LOGFILE" 2>&1 || true
+fi
+
+# grub config
+echo "67"; echo "# Writing GRUB config..."
+log "Writing grub config (encrypt=$ENCRYPT)"
+
+GRUB_HARDENED="quiet loglevel=0 slab_nomerge init_on_alloc=1 init_on_free=1 page_alloc.shuffle=1 pti=on randomize_kstack_offset=on vsyscall=none debugfs=off oops=panic mce=0 random.trust_cpu=off apparmor=1 security=apparmor"
+
+if [ "$FSTYPE" = "zfs" ]; then
+    GRUB_CMDLINE="rd.luks.uuid=$ROOT_UUID rd.luks.name=$ROOT_UUID=hollowroot root=ZFS=hollowpool/root $GRUB_HARDENED"
+else
+    GRUB_CMDLINE="rd.luks.uuid=$ROOT_UUID rd.luks.name=$ROOT_UUID=hollowroot root=/dev/mapper/hollowroot $GRUB_HARDENED"
+fi
+
+cat > /mnt/etc/default/grub << GRUBEOF
+GRUB_DEFAULT=0
+GRUB_TIMEOUT=5
+GRUB_DISTRIBUTOR="hollow linux"
+GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE"
+GRUB_CMDLINE_LINUX=""
+GRUBEOF
+
+# init system
+echo "69"; echo "# Setting up init system ($INIT)..."
+log "Configuring init: $INIT"
+
+case "$INIT" in
+    dinit)
+        chroot /mnt xbps-install -Sy dinit >> "$LOGFILE" 2>&1 || true
+        ;;
+    runit|*)
+        : # runit is default, already present
+        ;;
+esac
+
+# user creation
+echo "71"; echo "# Creating user $USERNAME..."
+log "Creating user $USERNAME with shell $SHELL_BIN"
+
+case "$SHELL_CHOICE" in
+    zsh)  chroot /mnt xbps-install -Sy zsh >> "$LOGFILE" 2>&1 ;;
+    fish) chroot /mnt xbps-install -Sy fish-shell >> "$LOGFILE" 2>&1 ;;
+    nu)   chroot /mnt xbps-install -Sy nushell >> "$LOGFILE" 2>&1 ;;
+    dash) : ;; # dash already present
+esac
+
+# the live users (anon now, oos before) came over with the rsync: remove them, they have no password
+for _lu in anon oos; do
+    chroot /mnt userdel -r "$_lu" >> "$LOGFILE" 2>&1 || true
+    rm -rf "/mnt/home/$_lu" 2>/dev/null || true
+done
+
+chroot /mnt useradd -m \
+    -G wheel,audio,video,network,storage,users,plugdev \
+    -s "$SHELL_BIN" \
+    "$USERNAME" >> "$LOGFILE" 2>&1 || \
+chroot /mnt useradd -m -G wheel,audio,video -s /bin/bash "$USERNAME" >> "$LOGFILE" 2>&1
+
+# set the password by writing the hash directly: chpasswd silently left the account locked (!) on the zfs install
+USER_HASH=$(printf '%s' "$PASSWORD" | openssl passwd -6 -stdin)
+chroot /mnt usermod -p "$USER_HASH" "$USERNAME" >> "$LOGFILE" 2>&1
+case "$(awk -F: -v u="$USERNAME" '$1==u{print $2}' /mnt/etc/shadow)" in
+    '$'*) log "password hash written for $USERNAME" ;;
+    *) bail "password for $USERNAME was not set (account still locked), see log" ;;
+esac
+unset USER_HASH
+
+# no root login, ever: lock the password. admin is done through doas (wheel); sudo is an alias for it.
+chroot /mnt passwd -l root >> "$LOGFILE" 2>&1
+
+echo "permit persist :wheel" > /mnt/etc/doas.conf
+echo "permit nopass :wheel cmd /usr/local/bin/hollow-ia32-gate" >> /mnt/etc/doas.conf
+echo "permit nopass :wheel cmd /usr/share/hde/hde-socd" >> /mnt/etc/doas.conf
+ln -sf doas /mnt/usr/bin/sudo
+chmod 0400 /mnt/etc/doas.conf
+rm -f /mnt/etc/sudoers.d/wheel 2>/dev/null || true
+
+chroot /mnt groupadd -f proc >> "$LOGFILE" 2>&1
+chroot /mnt usermod -aG proc "$USERNAME" >> "$LOGFILE" 2>&1
+
+# ~/untitled: random hex, 16-512 chars, different on every install. no explanation, on purpose.
+UNTITLED_LEN=$(( (RANDOM % 497) + 16 ))
+{ head -c 256 /dev/urandom | od -An -tx1 | tr -d ' \n' | head -c "$UNTITLED_LEN"; printf '\n'; } > "/mnt/home/$USERNAME/untitled" 2>/dev/null || true
+chroot /mnt chown "$USERNAME": "/home/$USERNAME/untitled" 2>/dev/null || true
+
+# terminal emulator
+echo "73"; echo "# Installing terminal ($TERMINAL)..."
+log "Installing terminal: $TERMINAL"
+
+case "$TERMINAL" in
+    kitty)          chroot /mnt xbps-install -Sy kitty >> "$LOGFILE" 2>&1 ;;
+    alacritty)      chroot /mnt xbps-install -Sy alacritty >> "$LOGFILE" 2>&1 ;;
+    foot)           chroot /mnt xbps-install -Sy foot >> "$LOGFILE" 2>&1 ;;
+    wezterm)        chroot /mnt xbps-install -Sy wezterm >> "$LOGFILE" 2>&1 ;;
+    st)             chroot /mnt xbps-install -Sy st >> "$LOGFILE" 2>&1 ;;
+    xterm)          chroot /mnt xbps-install -Sy xterm >> "$LOGFILE" 2>&1 ;;
+    xfce4-terminal) : ;; # pre-installed with xfce
+esac
+
+# kitty ships on the live iso and came over with the rsync: drop it unless it was the pick
+if [ "$TERMINAL" != "kitty" ]; then
+    log "Removing kitty (not selected)"
+    chroot /mnt xbps-remove -y kitty >> "$LOGFILE" 2>&1
+fi
+
+# DE/WM
+echo "75"; echo "# Installing desktop ($DE)..."
+log "Installing DE/WM: $DE"
+
+case "$DE" in
+    xfce|hde|none) : ;;
+esac
+
+# login manager for chosen DE
+# hde uses hollow-greet instead of greetd
+if [ "$DE" = "hde" ]; then
+    log "$DE selected -- using greetd + cage + hollow-greet-ui"
+    mkdir -p /mnt/etc/greetd
+    cat > /mnt/etc/greetd/config.toml << HDEGREETEOF
+[terminal]
+vt = 1
+
+[default_session]
+command = "env WLR_NO_HARDWARE_CURSORS=1 cage -s -- /usr/local/bin/hollow-greet-ui"
+user = "_greeter"
+HDEGREETEOF
+else
+    log "Configuring greetd for $DE"
+    mkdir -p /mnt/etc/greetd
+
+    case "$DE" in
+        xfce)
+            GREETD_CMD="tuigreet --time --greeting 'if nobody can find you, were you ever really there?' --cmd startxfce4"
+            ;;
+        none)
+            GREETD_CMD="tuigreet --time"
+            ;;
+        *)
+            GREETD_CMD="tuigreet --time"
+            ;;
+    esac
+
+    cat > /mnt/etc/greetd/config.toml << GREETDEOF
+[terminal]
+vt = 1
+
+[default_session]
+command = "$GREETD_CMD"
+user = "_greeter"
+GREETDEOF
+fi
+
+# display manager service name
+case "$DE" in
+    hde) DM_SVC="greetd" ;;
+    *)     DM_SVC="greetd" ;;
+esac
+
+# browser
+echo "80"; echo "# Installing browser ($BROWSER)..."
+log "Installing browser: $BROWSER"
+
+case "$BROWSER" in
+    librewolf) chroot /mnt flatpak install -y --noninteractive flathub io.gitlab.librewolf-community.LibreWolf >> "$LOGFILE" 2>&1 ;;
+    firefox)   chroot /mnt xbps-install -Sy firefox >> "$LOGFILE" 2>&1 ;;
+    chromium)  chroot /mnt xbps-install -Sy chromium >> "$LOGFILE" 2>&1 ;;
+    tor)       chroot /mnt flatpak install -y --noninteractive flathub com.github.micahflee.torbrowser-launcher >> "$LOGFILE" 2>&1 ;;
+    none)      : ;;
+esac
+
+# extras
+echo "85"; echo "# Installing extras..."
+log "Installing extras: ${EXTRAS_ARR[*]}"
+
+for EXTRA in "${EXTRAS_ARR[@]}"; do
+    log "  installing: $EXTRA"
+    case "$EXTRA" in
+        keepassxc)        chroot /mnt xbps-install -Sy keepassxc >> "$LOGFILE" 2>&1 ;;
+        tor-browser)      chroot /mnt flatpak install -y --noninteractive flathub com.github.micahflee.torbrowser-launcher >> "$LOGFILE" 2>&1 ;;
+        mullvad)          chroot /mnt xbps-install -Sy mullvad-vpn >> "$LOGFILE" 2>&1 ;;
+        simplex)          chroot /mnt flatpak install -y --noninteractive flathub chat.simplex.simplex >> "$LOGFILE" 2>&1 ;;
+        session)          chroot /mnt xbps-install -Sy session-desktop >> "$LOGFILE" 2>&1 ;;
+        element)          chroot /mnt flatpak install -y --noninteractive flathub im.riot.Riot >> "$LOGFILE" 2>&1 ;;
+        thunderbird)      chroot /mnt xbps-install -Sy thunderbird >> "$LOGFILE" 2>&1 ;;
+        veracrypt)        chroot /mnt xbps-install -Sy veracrypt >> "$LOGFILE" 2>&1 ;;
+        metadata-cleaner) chroot /mnt flatpak install -y --noninteractive flathub fr.romainvigier.MetadataCleaner >> "$LOGFILE" 2>&1 ;;
+        onionshare)       chroot /mnt flatpak install -y --noninteractive flathub org.onionshare.OnionShare >> "$LOGFILE" 2>&1 ;;
+        kleopatra)        chroot /mnt xbps-install -Sy kleopatra >> "$LOGFILE" 2>&1 ;;
+        obsidian)         chroot /mnt flatpak install -y --noninteractive flathub md.obsidian.Obsidian >> "$LOGFILE" 2>&1 ;;
+        kwrite)           chroot /mnt xbps-install -Sy kwrite >> "$LOGFILE" 2>&1 ;;
+        vlc)              chroot /mnt xbps-install -Sy vlc >> "$LOGFILE" 2>&1 ;;
+        gimp)             chroot /mnt xbps-install -Sy gimp >> "$LOGFILE" 2>&1 ;;
+        inkscape)         chroot /mnt xbps-install -Sy inkscape >> "$LOGFILE" 2>&1 ;;
+        libreoffice)      chroot /mnt xbps-install -Sy libreoffice >> "$LOGFILE" 2>&1 ;;
+        vscodium)         chroot /mnt xbps-install -Sy vscodium >> "$LOGFILE" 2>&1 ;;
+        neovim)           chroot /mnt xbps-install -Sy neovim >> "$LOGFILE" 2>&1 ;;
+        htop)             chroot /mnt xbps-install -Sy htop >> "$LOGFILE" 2>&1 ;;
+        git)              chroot /mnt xbps-install -Sy git >> "$LOGFILE" 2>&1 ;;
+        rsync)            chroot /mnt xbps-install -Sy rsync >> "$LOGFILE" 2>&1 ;;
+        curl)             chroot /mnt xbps-install -Sy curl >> "$LOGFILE" 2>&1 ;;
+    esac
+done
+
+# bootloader
+echo "90"; echo "# Installing bootloader..."
+log "Installing GRUB (pttype=$PTTYPE)"
+
+if [ "$PTTYPE" = "gpt" ]; then
+    chroot /mnt xbps-install -Sy grub-x86_64-efi >> "$LOGFILE" 2>&1 || bail "step failed at line $LINENO (see log)"
+    chroot /mnt grub-install \
+        --target=x86_64-efi \
+        --efi-directory=/boot/efi \
+        --bootloader-id=HollowLinux \
+        --recheck >> "$LOGFILE" 2>&1 || bail "step failed at line $LINENO (see log)"
+else
+    chroot /mnt xbps-install -Sy grub >> "$LOGFILE" 2>&1 || bail "step failed at line $LINENO (see log)"
+    chroot /mnt grub-install --recheck "$TARGET_DISK" >> "$LOGFILE" 2>&1 || bail "step failed at line $LINENO (see log)"
+fi
+
+# ZFS GRUB module
+if [ "$FSTYPE" = "zfs" ]; then
+    log "Configuring GRUB for ZFS"
+    echo 'GRUB_PRELOAD_MODULES="part_gpt part_msdos zfs"' >> /mnt/etc/default/grub
+fi
+
+# regenerate initramfs
+if [ "$ENCRYPT" = "yes" ] || [ "$FSTYPE" = "zfs" ]; then
+    log "Regenerating initramfs"
+    mountpoint -q /mnt/proc || mount -t proc proc /mnt/proc
+    mountpoint -q /mnt/sys  || mount -t sysfs sys /mnt/sys
+    mountpoint -q /mnt/dev  || mount --rbind /dev /mnt/dev
+    if [ "$FSTYPE" = "zfs" ]; then
+        mkdir -p /mnt/etc/dracut.conf.d
+        echo 'add_drivers+=" zfs "' > /mnt/etc/dracut.conf.d/zfs.conf
+    fi
+    # ext4/xfs/btrfs are modules in the hollow kernel and dracut runs in a chroot (no host-only
+    # detection), so the root filesystem driver must be added by hand or the initramfs can't mount it
+    case "$FSTYPE" in
+        ext4|xfs|btrfs)
+            mkdir -p /mnt/etc/dracut.conf.d
+            echo "add_drivers+=\" $FSTYPE \"" > /mnt/etc/dracut.conf.d/rootfs.conf ;;
+    esac
+    for KV in $(ls /mnt/usr/lib/modules); do
+        log "dracut for kernel $KV"
+        chroot /mnt dracut --force --kver "$KV" >> "$LOGFILE" 2>&1 || bail "dracut failed for $KV (see log)"
+        case "$FSTYPE" in
+            ext4|xfs|btrfs) chroot /mnt lsinitrd "/boot/initramfs-$KV.img" 2>/dev/null | grep -q "$FSTYPE.ko" || bail "$FSTYPE module is missing from the initramfs for $KV (see log)" ;;
+        esac
+        if [ "$FSTYPE" = "zfs" ]; then
+            chroot /mnt lsinitrd "/boot/initramfs-$KV.img" 2>/dev/null | grep -q 'zfs.ko' || bail "zfs module is missing from the initramfs for $KV"
+        fi
+    done
+fi
+
+chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg >> "$LOGFILE" 2>&1 || bail "step failed at line $LINENO (see log)"
+sed -i 's/Void Linux/hollow linux/g' /mnt/boot/grub/grub.cfg 2>/dev/null || true
+log "GRUB configured"
+
+[ -s /mnt/boot/grub/grub.cfg ] || bail "grub.cfg was not generated"
+if [ "$PTTYPE" = "gpt" ]; then
+    ls /mnt/boot/efi/EFI/HollowLinux/*.efi >/dev/null 2>&1 || bail "grub efi binary missing from the efi partition"
+fi
+log "bootloader files verified"
+
+# services
+echo "95"; echo "# Enabling services..."
+log "Enabling runit services"
+
+for svc in NetworkManager dbus dnscrypt-proxy apparmor; do
+    if [ -d "/mnt/etc/sv/$svc" ]; then
+        mkdir -p "/mnt/etc/sv/$svc/log"
+        cat > "/mnt/etc/sv/$svc/log/run" << LOGEOF
+#!/bin/sh
+exec vlogger -t $svc -p daemon
+LOGEOF
+        chmod +x "/mnt/etc/sv/$svc/log/run"
+
+        ln -sf "/etc/sv/$svc" "/mnt/etc/runit/runsvdir/default/$svc" >> "$LOGFILE" 2>&1 || true
+    fi
+done
+
+[ -n "$DM_SVC" ] && [ -d "/mnt/etc/sv/$DM_SVC" ] && \
+    ln -sf "/etc/sv/$DM_SVC" "/mnt/etc/runit/runsvdir/default/$DM_SVC" >> "$LOGFILE" 2>&1 || true
+
+# ── secure boot: prepare (never enrols from the live system) ──────────────────
+if [ "$SB_MODE" != "no" ]; then
+    log "secure boot: installing sbctl + hollow-secureboot"
+    chroot /mnt xbps-install -Sy sbctl >> "$LOGFILE" 2>&1 || log "WARNING: sbctl install failed, secure boot step skipped"
+    mkdir -p /mnt/etc/hollow
+    cp /usr/local/bin/hollow-secureboot /mnt/usr/local/bin/hollow-secureboot 2>/dev/null && chmod 755 /mnt/usr/local/bin/hollow-secureboot
+    SB_FLAG=""; [ "$SB_MODE" = "keep" ] && SB_FLAG=" --keep-microsoft"
+    cat > /mnt/etc/hollow/secureboot-howto << SBEOF
+secure boot was chosen during install ($SB_MODE). nothing is enrolled yet.
+1. reboot into your uefi settings and clear the platform key (setup mode).
+2. boot hollow, then as root, dry run first:
+   hollow-secureboot${SB_FLAG} /boot/vmlinuz-* /boot/efi/EFI/HollowLinux/grubx64.efi
+3. if it looks right, run it again with --apply
+docs (v1.0): hollow.rocks/docs/secure-boot
+SBEOF
+fi
+
+# copy install log into installed system
+mkdir -p /mnt/var/log
+cp "$LOGFILE" /mnt/var/log/hollow-install.log 2>/dev/null || true
+
+# cleanup
+echo "97"; echo "# Cleaning up..."
+log "Cleanup: removing live-only files"
+
+chattr -i /mnt/etc/resolv.conf 2>/dev/null || true
+printf '%s\n' "$HARDENED_RESOLV" > /mnt/etc/resolv.conf
+
+rm -f /mnt/usr/local/bin/hollow-install   2>/dev/null || true
+rm -f /mnt/usr/local/bin/hollow-install-kms 2>/dev/null || true
+rm -f /mnt/usr/local/bin/hollow-setup     2>/dev/null || true
+rm -f /mnt/home/"$USERNAME"/Desktop/hollow-installer.desktop 2>/dev/null || true
+# the live tty1 has an autologin run file; the installed system gets the stock getty back (same symlink as tty2-6),
+# NOT just a delete: with no run file runsv fails every second and tty1 stays dead
+rm -f /mnt/etc/sv/agetty-tty1/run        2>/dev/null || true
+ln -s ../agetty-generic/run /mnt/etc/sv/agetty-tty1/run
+
+log "Unmounting"
+sync
+umount -R /mnt 2>/dev/null || true
+if [ "$FSTYPE" = "zfs" ]; then zpool export hollowpool >> "$LOGFILE" 2>&1 || log "WARNING: zpool export failed"; fi
+cryptsetup close hollowroot 2>/dev/null || true
+
+log "Installation complete."
+echo "100"; echo "# Done!"
+sleep 1
+
+) | dialog --backtitle "hollow linux installer  //  hollowlinux.cc" \
+    --title "installing hollow linux  //  tail: alt+f2" \
+    --gauge "starting installation..." 8 65 0
+
+if [ -f "$FAILFLAG" ]; then
+    FAILMSG=$(cat "$FAILFLAG")
+    d --title "installation FAILED" --msgbox "\nthe install did NOT finish:\n\n$FAILMSG\n\nlast log lines:\n$(tail -n 8 "$LOGFILE")\n\nfull log: $LOGFILE (on this live system)." 20 70
+    exit 1
+fi
+
+SB_NOTE=""
+[ "$SB_MODE" != "no" ] && SB_NOTE="
+secure boot: nothing is enrolled yet. first boot steps are in
+/etc/hollow/secureboot-howto on your new system.
+"
+# done
+d --title "installation complete" --msgbox \
+"
+hollow linux has been installed successfully.
+
+the full install log is saved at:
+  /var/log/hollow-install.log  (on this live system)
+  /var/log/hollow-install.log  (on your new install)
+
+you can now reboot into your new system.
+$SB_NOTE
+
+if nobody can find you, were you ever really there?
+" 19 70
+
+confirm "reboot?" "reboot now?" 7 || exit 0
+reboot
