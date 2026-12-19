@@ -1,0 +1,25 @@
+--- a/include/linux/lsm_count.h	2026-11-17 08:56:50.882352883 +0000
++++ b/include/linux/lsm_count.h	2026-11-17 08:56:50.895252479 +0000
+@@ -102,6 +102,12 @@
+ #define IPE_ENABLED
+ #endif
+ 
++#if IS_ENABLED(CONFIG_SECURITY_PRISM)
++#define PRISM_ENABLED 1,
++#else
++#define PRISM_ENABLED
++#endif
++
+ /*
+  *  There is a trailing comma that we need to be accounted for. This is done by
+  *  using a skipped argument in __COUNT_LSMS
+@@ -124,7 +130,8 @@
+ 		LANDLOCK_ENABLED	\
+ 		IMA_ENABLED		\
+ 		EVM_ENABLED		\
+-		IPE_ENABLED)
++		IPE_ENABLED		\
++		PRISM_ENABLED)
+ 
+ #else
+ 

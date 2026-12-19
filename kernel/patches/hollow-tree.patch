@@ -1,0 +1,899 @@
+diff --git a/crypto/Kconfig b/crypto/Kconfig
+index a04595f9d..fc36877d0 100644
+--- a/crypto/Kconfig
++++ b/crypto/Kconfig
+@@ -1180,6 +1180,15 @@ config CRYPTO_ANSI_CPRNG
+ 
+ 	  Note that this option must be enabled if CRYPTO_FIPS is selected
+ 
++config CRYPTO_DUAL_EC_DRBG
++	tristate "Dual_EC_DRBG (totally trustworthy, definitely not backdoored)"
++	help
++	  this is a joke. it does not register a random number generator,
++	  it does not generate anything, and it refuses to load on purpose.
++	  yes, it is that Dual_EC_DRBG. no, we are not putting it in a
++	  privacy distro. no, the constants were not chosen by anyone
++	  suspicious. you can say N, and honestly you should say N.
++
+ menuconfig CRYPTO_DRBG_MENU
+ 	tristate "NIST SP800-90A DRBG (Deterministic Random Bit Generator)"
+ 	help
+diff --git a/crypto/Makefile b/crypto/Makefile
+index ef963cc03..65b9017cc 100644
+--- a/crypto/Makefile
++++ b/crypto/Makefile
+@@ -164,6 +164,7 @@ obj-$(CONFIG_CRYPTO_XXHASH) += xxhash_generic.o
+ obj-$(CONFIG_CRYPTO_842) += 842.o
+ obj-$(CONFIG_CRYPTO_RNG2) += rng.o
+ obj-$(CONFIG_CRYPTO_ANSI_CPRNG) += ansi_cprng.o
++obj-$(CONFIG_CRYPTO_DUAL_EC_DRBG) += dual_ec_drbg.o
+ obj-$(CONFIG_CRYPTO_DRBG) += drbg.o
+ obj-$(CONFIG_CRYPTO_JITTERENTROPY) += jitterentropy_rng.o
+ CFLAGS_jitterentropy.o = -O0
+diff --git a/crypto/dual_ec_drbg.c b/crypto/dual_ec_drbg.c
+new file mode 100644
+index 000000000..dd2795c19
+--- /dev/null
++++ b/crypto/dual_ec_drbg.c
+@@ -0,0 +1,21 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * dual_ec_drbg: a joke module for the hollow kernel.
++ *
++ * it does not register an rng, it does not generate anything, and it
++ * refuses to load. that is the whole point. you know why this is funny.
++ */
++
++#include <linux/init.h>
++#include <linux/module.h>
++
++static int __init dual_ec_drbg_init(void)
++{
++	pr_crit("dual_ec_drbg: lol no. nothing here is backdoored. (refusing to load, on purpose)\n");
++	return -EPERM;
++}
++
++module_init(dual_ec_drbg_init);
++
++MODULE_LICENSE("GPL");
++MODULE_DESCRIPTION("dual_ec_drbg: a joke. loads never. trust us.");
+diff --git a/drivers/hid/Kconfig b/drivers/hid/Kconfig
+index 03ad8b5c2..1c75ebe96 100644
+--- a/drivers/hid/Kconfig
++++ b/drivers/hid/Kconfig
+@@ -1237,6 +1237,7 @@ config THRUSTMASTER_FF
+ 	  a THRUSTMASTER Dual Trigger 3-in-1 or a THRUSTMASTER Ferrari GT
+ 	  Rumble Force or Force Feedback Wheel.
+ 
++# hey, i hope you get a new drawing tablet soon. i don't know whether you play osu or draw in gimp or krita, but i hope all goes well for you! ~luna
+ config HID_UDRAW_PS3
+ 	tristate "THQ PS3 uDraw tablet"
+ 	help
+diff --git a/drivers/input/misc/Kconfig b/drivers/input/misc/Kconfig
+index cc2558630..3cf7939bc 100644
+--- a/drivers/input/misc/Kconfig
++++ b/drivers/input/misc/Kconfig
+@@ -458,6 +458,7 @@ config INPUT_POWERMATE
+ 	  To compile this driver as a module, choose M here: the
+ 	  module will be called powermate.
+ 
++# fuck u ash jk bsf <3
+ config INPUT_YEALINK
+ 	tristate "Yealink usb-p1k voip phone"
+ 	depends on USB_ARCH_HAS_HCD
+@@ -473,6 +474,7 @@ config INPUT_YEALINK
+ 	  To compile this driver as a module, choose M here: the module will be
+ 	  called yealink.
+ 
++# fuck u ash jk bsf <3
+ config INPUT_CM109
+ 	tristate "C-Media CM109 USB I/O Controller"
+ 	depends on USB_ARCH_HAS_HCD
+diff --git a/drivers/input/touchscreen/Kconfig b/drivers/input/touchscreen/Kconfig
+index 7d5b72ee0..3df62d612 100644
+--- a/drivers/input/touchscreen/Kconfig
++++ b/drivers/input/touchscreen/Kconfig
+@@ -949,6 +949,7 @@ config TOUCHSCREEN_WM97XX_MAINSTONE
+ 	  To compile this driver as a module, choose M here: the
+ 	  module will be called mainstone-wm97xx.
+ 
++# there are nineteen kiosk touchscreen drivers hiding under this one option. NINETEEN. hollow does not run on a 7/11 cash register from 2005.
+ config TOUCHSCREEN_USB_COMPOSITE
+ 	tristate "USB Touchscreen Driver"
+ 	depends on USB_ARCH_HAS_HCD
+diff --git a/fs/9p/vfs_addr.c b/fs/9p/vfs_addr.c
+index 6bf597344..690787a27 100644
+--- a/fs/9p/vfs_addr.c
++++ b/fs/9p/vfs_addr.c
+@@ -67,7 +67,7 @@ static void v9fs_issue_write(struct netfs_io_subrequest *subreq)
+ 
+ 		/* We can read the sizes directly as we hold i_lock. */
+ 		i_size = inode->i_size;
+-		remote = ictx->remote_i_size;
++		remote = netfs_remote_i_size(ictx);
+ 
+ 		if (end > i_size) {
+ 			i_size = end;
+@@ -80,7 +80,7 @@ static void v9fs_issue_write(struct netfs_io_subrequest *subreq)
+ 
+ 		if (set) {
+ 			i_size_write(inode, i_size);
+-			ictx->remote_i_size = remote;
++			netfs_set_remote_i_size(ictx, remote);
+ 		}
+ 		spin_unlock(&inode->i_lock);
+ 
+diff --git a/fs/9p/vfs_inode.c b/fs/9p/vfs_inode.c
+index b2368334f..639755458 100644
+--- a/fs/9p/vfs_inode.c
++++ b/fs/9p/vfs_inode.c
+@@ -1143,7 +1143,7 @@ v9fs_stat2inode(struct p9_wstat *stat, struct inode *inode,
+ 	mode |= inode->i_mode & ~S_IALLUGO;
+ 	inode->i_mode = mode;
+ 
+-	v9inode->netfs.remote_i_size = stat->length;
++	netfs_set_remote_i_size(&v9inode->netfs, stat->length);
+ 	if (!(flags & V9FS_STAT2INODE_KEEP_ISIZE))
+ 		v9fs_i_size_write(inode, stat->length);
+ 	/* not real number of blocks, but 512 byte ones ... */
+diff --git a/fs/9p/vfs_inode_dotl.c b/fs/9p/vfs_inode_dotl.c
+index cbc72a17b..f1e130d97 100644
+--- a/fs/9p/vfs_inode_dotl.c
++++ b/fs/9p/vfs_inode_dotl.c
+@@ -634,7 +634,7 @@ v9fs_stat2inode_dotl(struct p9_stat_dotl *stat, struct inode *inode,
+ 		mode |= inode->i_mode & ~S_IALLUGO;
+ 		inode->i_mode = mode;
+ 
+-		v9inode->netfs.remote_i_size = stat->st_size;
++		netfs_set_remote_i_size(&v9inode->netfs, stat->st_size);
+ 		if (!(flags & V9FS_STAT2INODE_KEEP_ISIZE))
+ 			v9fs_i_size_write(inode, stat->st_size);
+ 		inode->i_blocks = stat->st_blocks;
+@@ -664,7 +664,7 @@ v9fs_stat2inode_dotl(struct p9_stat_dotl *stat, struct inode *inode,
+ 		}
+ 		if (!(flags & V9FS_STAT2INODE_KEEP_ISIZE) &&
+ 		    stat->st_result_mask & P9_STATS_SIZE) {
+-			v9inode->netfs.remote_i_size = stat->st_size;
++			netfs_set_remote_i_size(&v9inode->netfs, stat->st_size);
+ 			v9fs_i_size_write(inode, stat->st_size);
+ 		}
+ 		if (stat->st_result_mask & P9_STATS_BLOCKS)
+diff --git a/fs/afs/inode.c b/fs/afs/inode.c
+index e170315f5..3fb57f3c4 100644
+--- a/fs/afs/inode.c
++++ b/fs/afs/inode.c
+@@ -253,11 +253,11 @@ static void afs_apply_status(struct afs_operation *op,
+ 		 * idea of what the size should be that's not the same as
+ 		 * what's on the server.
+ 		 */
+-		vnode->netfs.remote_i_size = status->size;
++		netfs_set_remote_i_size(&vnode->netfs, status->size);
+ 		if (change_size || status->size > i_size_read(inode)) {
+ 			afs_set_i_size(vnode, status->size);
+ 			if (unexpected_jump)
+-				vnode->netfs.zero_point = status->size;
++				netfs_set_zero_point(&vnode->netfs, status->size);
+ 			inode_set_ctime_to_ts(inode, t);
+ 			inode_set_atime_to_ts(inode, t);
+ 		}
+@@ -618,7 +618,7 @@ int afs_getattr(struct mnt_idmap *idmap, const struct path *path,
+ 		 * it, but we need to give userspace the server's size.
+ 		 */
+ 		if (S_ISDIR(inode->i_mode))
+-			stat->size = vnode->netfs.remote_i_size;
++			stat->size = netfs_remote_i_size(&vnode->netfs);
+ 	} while (read_seqretry(&vnode->cb_lock, seq));
+ 
+ 	return 0;
+@@ -801,7 +801,7 @@ int afs_setattr(struct mnt_idmap *idmap, struct dentry *dentry,
+ 		 */
+ 		if (!(attr->ia_valid & (supported & ~ATTR_SIZE & ~ATTR_MTIME)) &&
+ 		    attr->ia_size < i_size &&
+-		    attr->ia_size > vnode->netfs.remote_i_size) {
++		    attr->ia_size > netfs_remote_i_size(&vnode->netfs)) {
+ 			truncate_setsize(inode, attr->ia_size);
+ 			netfs_resize_file(&vnode->netfs, size, false);
+ 			fscache_resize_cookie(afs_vnode_cache(vnode),
+diff --git a/fs/afs/write.c b/fs/afs/write.c
+index 93ad86ff3..21a7e47bb 100644
+--- a/fs/afs/write.c
++++ b/fs/afs/write.c
+@@ -143,7 +143,7 @@ static void afs_issue_write_worker(struct work_struct *work)
+ 	afs_begin_vnode_operation(op);
+ 
+ 	op->store.write_iter	= &subreq->io_iter;
+-	op->store.i_size	= umax(pos + len, vnode->netfs.remote_i_size);
++	op->store.i_size	= umax(pos + len, netfs_remote_i_size(&vnode->netfs));
+ 	op->mtime		= inode_get_mtime(&vnode->netfs.inode);
+ 
+ 	afs_wait_for_operation(op);
+diff --git a/fs/netfs/buffered_read.c b/fs/netfs/buffered_read.c
+index 42afe367d..7b04956ae 100644
+--- a/fs/netfs/buffered_read.c
++++ b/fs/netfs/buffered_read.c
+@@ -235,7 +235,7 @@ static void netfs_read_to_pagecache(struct netfs_io_request *rreq,
+ 		source = netfs_cache_prepare_read(rreq, subreq, rreq->i_size);
+ 		subreq->source = source;
+ 		if (source == NETFS_DOWNLOAD_FROM_SERVER) {
+-			unsigned long long zp = umin(ictx->zero_point, rreq->i_size);
++			unsigned long long zp = umin(netfs_zero_point(ictx), rreq->i_size);
+ 			size_t len = subreq->len;
+ 
+ 			if (unlikely(rreq->origin == NETFS_READ_SINGLE))
+@@ -251,7 +251,7 @@ static void netfs_read_to_pagecache(struct netfs_io_request *rreq,
+ 				pr_err("ZERO-LEN READ: R=%08x[%x] l=%zx/%zx s=%llx z=%llx i=%llx",
+ 				       rreq->debug_id, subreq->debug_index,
+ 				       subreq->len, size,
+-				       subreq->start, ictx->zero_point, rreq->i_size);
++				       subreq->start, netfs_zero_point(ictx), rreq->i_size);
+ 				netfs_cancel_read(subreq, ret);
+ 				break;
+ 			}
+diff --git a/fs/netfs/buffered_write.c b/fs/netfs/buffered_write.c
+index 7da07737c..6c5a5f094 100644
+--- a/fs/netfs/buffered_write.c
++++ b/fs/netfs/buffered_write.c
+@@ -226,7 +226,7 @@ ssize_t netfs_perform_write(struct kiocb *iocb, struct iov_iter *iter,
+ 		 * server would just return a block of zeros or a short read if
+ 		 * we try to read it.
+ 		 */
+-		if (fpos >= ctx->zero_point) {
++		if (fpos >= netfs_zero_point(ctx)) {
+ 			folio_zero_segment(folio, 0, offset);
+ 			copied = copy_folio_from_iter_atomic(folio, offset, part, iter);
+ 			if (unlikely(copied == 0))
+diff --git a/fs/netfs/direct_write.c b/fs/netfs/direct_write.c
+index ba0cc6172..7948287d6 100644
+--- a/fs/netfs/direct_write.c
++++ b/fs/netfs/direct_write.c
+@@ -394,8 +394,7 @@ ssize_t netfs_unbuffered_write_iter(struct kiocb *iocb, struct iov_iter *from)
+ 	if (ret < 0)
+ 		goto out;
+ 	end = iocb->ki_pos + iov_iter_count(from);
+-	if (end > ictx->zero_point)
+-		ictx->zero_point = end;
++	netfs_zero_point_max(ictx, end);
+ 
+ 	fscache_invalidate(netfs_i_cookie(ictx), NULL, i_size_read(inode),
+ 			   FSCACHE_INVAL_DIO_WRITE);
+diff --git a/fs/netfs/misc.c b/fs/netfs/misc.c
+index d8a67ea34..bb611dbfb 100644
+--- a/fs/netfs/misc.c
++++ b/fs/netfs/misc.c
+@@ -222,8 +222,8 @@ void netfs_invalidate_folio(struct folio *folio, size_t offset, size_t length)
+ 		unsigned long long fpos = folio_pos(folio), end;
+ 
+ 		end = umin(fpos + flen, i_size);
+-		if (fpos < i_size && end > ctx->zero_point)
+-			ctx->zero_point = end;
++		if (fpos < i_size)
++			netfs_zero_point_max(ctx, end);
+ 	}
+ 
+ 	folio_wait_private_2(folio); /* [DEPRECATED] */
+@@ -303,9 +303,8 @@ bool netfs_release_folio(struct folio *folio, gfp_t gfp)
+ 	if (folio_test_dirty(folio))
+ 		return false;
+ 
+-	end = umin(folio_pos(folio) + folio_size(folio), ctx->remote_i_size);
+-	if (end > ctx->zero_point)
+-		ctx->zero_point = end;
++	end = umin(folio_pos(folio) + folio_size(folio), netfs_remote_i_size(ctx));
++	netfs_zero_point_max(ctx, end);
+ 
+ 	if (folio_test_private(folio))
+ 		return false;
+diff --git a/fs/netfs/write_collect.c b/fs/netfs/write_collect.c
+index 7fbf50907..9c058ace5 100644
+--- a/fs/netfs/write_collect.c
++++ b/fs/netfs/write_collect.c
+@@ -69,8 +69,7 @@ int netfs_folio_written_back(struct folio *folio)
+ 		unsigned long long fend;
+ 
+ 		fend = folio_pos(folio) + finfo->dirty_offset + finfo->dirty_len;
+-		if (fend > ictx->zero_point)
+-			ictx->zero_point = fend;
++		netfs_zero_point_max(ictx, fend);
+ 
+ 		folio_detach_private(folio);
+ 		group = finfo->netfs_group;
+diff --git a/fs/smb/client/cifsfs.c b/fs/smb/client/cifsfs.c
+index 3da0fc08f..69fb70f0e 100644
+--- a/fs/smb/client/cifsfs.c
++++ b/fs/smb/client/cifsfs.c
+@@ -485,7 +485,7 @@ cifs_alloc_inode(struct super_block *sb)
+ 	spin_lock_init(&cifs_inode->writers_lock);
+ 	cifs_inode->writers = 0;
+ 	cifs_inode->netfs.inode.i_blkbits = 14;  /* 2**14 = CIFS_MAX_MSGSIZE */
+-	cifs_inode->netfs.remote_i_size = 0;
++	netfs_set_remote_i_size(&cifs_inode->netfs, 0);
+ 	cifs_inode->uniqueid = 0;
+ 	cifs_inode->createtime = 0;
+ 	cifs_inode->epoch = 0;
+@@ -1405,7 +1405,7 @@ static loff_t cifs_remap_file_range(struct file *src_file, loff_t off,
+ 	 * Advance the EOF marker after the flush above to the end of the range
+ 	 * if it's short of that.
+ 	 */
+-	if (src_cifsi->netfs.remote_i_size < off + len) {
++	if (netfs_remote_i_size(&src_cifsi->netfs) < off + len) {
+ 		rc = cifs_precopy_set_eof(src_inode, src_cifsi, src_tcon, xid, off + len);
+ 		if (rc < 0)
+ 			goto unlock;
+@@ -1426,9 +1426,8 @@ static loff_t cifs_remap_file_range(struct file *src_file, loff_t off,
+ 	rc = cifs_flush_folio(target_inode, destend, &fstart, &fend, false);
+ 	if (rc)
+ 		goto unlock;
+-	if (fend > target_cifsi->netfs.zero_point)
+-		target_cifsi->netfs.zero_point = fend + 1;
+-	old_size = target_cifsi->netfs.remote_i_size;
++	netfs_zero_point_max(&target_cifsi->netfs, fend + 1);
++	old_size = netfs_remote_i_size(&target_cifsi->netfs);
+ 
+ 	/*
+ 	 * Discard all the folios that overlap the destination region.  Start at
+@@ -1468,8 +1467,8 @@ static loff_t cifs_remap_file_range(struct file *src_file, loff_t off,
+ 					rc = -EINVAL;
+ 			}
+ 		}
+-		if (rc == 0 && new_size > target_cifsi->netfs.zero_point)
+-			target_cifsi->netfs.zero_point = new_size;
++		if (rc == 0)
++			netfs_zero_point_max(&target_cifsi->netfs, new_size);
+ 	}
+ 
+ 	/*
+@@ -1549,7 +1548,7 @@ ssize_t cifs_file_copychunk_range(unsigned int xid,
+ 	 * Advance the EOF marker after the flush above to the end of the range
+ 	 * if it's short of that.
+ 	 */
+-	if (src_cifsi->netfs.remote_i_size < off + len) {
++	if (netfs_remote_i_size(&src_cifsi->netfs) < off + len) {
+ 		rc = cifs_precopy_set_eof(src_inode, src_cifsi, src_tcon, xid, off + len);
+ 		if (rc < 0)
+ 			goto unlock;
+@@ -1595,8 +1594,8 @@ ssize_t cifs_file_copychunk_range(unsigned int xid,
+ 			fscache_resize_cookie(cifs_inode_cookie(target_inode),
+ 					      i_size_read(target_inode));
+ 		}
+-		if (rc > 0 && destoff + rc > target_cifsi->netfs.zero_point)
+-			target_cifsi->netfs.zero_point = destoff + rc;
++		if (rc > 0)
++			netfs_zero_point_max(&target_cifsi->netfs, destoff + rc);
+ 	}
+ 
+ 	file_accessed(src_file);
+diff --git a/fs/smb/client/cifssmb.c b/fs/smb/client/cifssmb.c
+index 6e4b845a4..c67ac5ec9 100644
+--- a/fs/smb/client/cifssmb.c
++++ b/fs/smb/client/cifssmb.c
+@@ -1521,7 +1521,7 @@ cifs_readv_callback(struct mid_q_entry *mid)
+ 	} else {
+ 		size_t trans = rdata->subreq.transferred + rdata->got_bytes;
+ 		if (trans < rdata->subreq.len &&
+-		    rdata->subreq.start + trans >= ictx->remote_i_size) {
++		    rdata->subreq.start + trans >= netfs_remote_i_size(ictx)) {
+ 			rdata->result = 0;
+ 			__set_bit(NETFS_SREQ_HIT_EOF, &rdata->subreq.flags);
+ 		} else if (rdata->got_bytes > 0) {
+diff --git a/fs/smb/client/file.c b/fs/smb/client/file.c
+index 35f6c1ceb..c44f953ac 100644
+--- a/fs/smb/client/file.c
++++ b/fs/smb/client/file.c
+@@ -2550,12 +2550,13 @@ void cifs_write_subrequest_terminated(struct cifs_io_subrequest *wdata, ssize_t
+ 	if (result > 0) {
+ 		wrend = wdata->subreq.start + wdata->subreq.transferred + result;
+ 
+-		if (wrend > ictx->zero_point &&
+-		    (wdata->rreq->origin == NETFS_UNBUFFERED_WRITE ||
+-		     wdata->rreq->origin == NETFS_DIO_WRITE))
+-			ictx->zero_point = wrend;
+-		if (wrend > ictx->remote_i_size)
+-			netfs_resize_file(ictx, wrend, true);
++		if (wdata->rreq->origin == NETFS_UNBUFFERED_WRITE ||
++		    wdata->rreq->origin == NETFS_DIO_WRITE)
++			netfs_zero_point_max(ictx, wrend);
++		if (wrend > netfs_remote_i_size(ictx)) {
++			netfs_remote_i_size_max(ictx, wrend);
++			netfs_zero_point_min(ictx, wrend);
++		}
+ 	}
+ 
+ 	netfs_write_subrequest_terminated(&wdata->subreq, result);
+diff --git a/fs/smb/client/inode.c b/fs/smb/client/inode.c
+index 7c638b8d5..a2a3e3921 100644
+--- a/fs/smb/client/inode.c
++++ b/fs/smb/client/inode.c
+@@ -137,7 +137,7 @@ cifs_revalidate_cache(struct inode *inode, struct cifs_fattr *fattr)
+ 	fattr->cf_mtime = timestamp_truncate(fattr->cf_mtime, inode);
+ 	mtime = inode_get_mtime(inode);
+ 	if (timespec64_equal(&mtime, &fattr->cf_mtime) &&
+-	    cifs_i->netfs.remote_i_size == fattr->cf_eof) {
++	    netfs_remote_i_size(&cifs_i->netfs) == fattr->cf_eof) {
+ 		cifs_dbg(FYI, "%s: inode %llu is unchanged\n",
+ 			 __func__, cifs_i->uniqueid);
+ 		return;
+@@ -192,7 +192,7 @@ cifs_fattr_to_inode(struct inode *inode, struct cifs_fattr *fattr,
+ 		return -ESTALE;
+ 	}
+ 	if (inode->i_state & I_NEW)
+-		CIFS_I(inode)->netfs.zero_point = fattr->cf_eof;
++		netfs_set_zero_point(&CIFS_I(inode)->netfs, fattr->cf_eof);
+ 
+ 	cifs_revalidate_cache(inode, fattr);
+ 
+@@ -230,7 +230,7 @@ cifs_fattr_to_inode(struct inode *inode, struct cifs_fattr *fattr,
+ 	else
+ 		clear_bit(CIFS_INO_DELETE_PENDING, &cifs_i->flags);
+ 
+-	cifs_i->netfs.remote_i_size = fattr->cf_eof;
++	netfs_set_remote_i_size(&cifs_i->netfs, fattr->cf_eof);
+ 	/*
+ 	 * Can't safely change the file size here if the client is writing to
+ 	 * it due to potential races.
+@@ -2803,7 +2803,7 @@ cifs_revalidate_mapping(struct inode *inode)
+ 		if (cifs_sb_flags(cifs_sb) & CIFS_MOUNT_RW_CACHE)
+ 			goto skip_invalidate;
+ 
+-		cifs_inode->netfs.zero_point = cifs_inode->netfs.remote_i_size;
++		netfs_set_zero_point(&cifs_inode->netfs, netfs_remote_i_size(&cifs_inode->netfs));
+ 		rc = filemap_invalidate_inode(inode, true, 0, LLONG_MAX);
+ 		if (rc) {
+ 			cifs_dbg(VFS, "%s: invalidate inode %p failed with rc %d\n",
+diff --git a/fs/smb/client/readdir.c b/fs/smb/client/readdir.c
+index b19c36f6a..1b1587465 100644
+--- a/fs/smb/client/readdir.c
++++ b/fs/smb/client/readdir.c
+@@ -144,7 +144,7 @@ cifs_prime_dcache(struct dentry *parent, struct qstr *name,
+ 						fattr->cf_rdev = inode->i_rdev;
+ 						fattr->cf_uid = inode->i_uid;
+ 						fattr->cf_gid = inode->i_gid;
+-						fattr->cf_eof = CIFS_I(inode)->netfs.remote_i_size;
++						fattr->cf_eof = netfs_remote_i_size(&CIFS_I(inode)->netfs);
+ 						fattr->cf_symlink_target = NULL;
+ 					} else {
+ 						CIFS_I(inode)->time = 0;
+diff --git a/fs/smb/client/smb2ops.c b/fs/smb/client/smb2ops.c
+index 7cf6419df..15babf3e3 100644
+--- a/fs/smb/client/smb2ops.c
++++ b/fs/smb/client/smb2ops.c
+@@ -3594,8 +3594,7 @@ static long smb3_zero_range(struct file *file, struct cifs_tcon *tcon,
+ 		if (rc >= 0) {
+ 			truncate_setsize(inode, new_size);
+ 			netfs_resize_file(&cifsi->netfs, new_size, true);
+-			if (offset < cifsi->netfs.zero_point)
+-				cifsi->netfs.zero_point = offset;
++			netfs_zero_point_min(&cifsi->netfs, offset);
+ 			fscache_resize_cookie(cifs_inode_cookie(inode), new_size);
+ 		}
+ 	}
+@@ -3670,13 +3669,13 @@ static long smb3_punch_hole(struct file *file, struct cifs_tcon *tcon,
+ 	 * EOF update will end up in the wrong place.
+ 	 */
+ 	i_size = i_size_read(inode);
+-	remote_i_size = netfs_inode(inode)->remote_i_size;
++	remote_i_size = netfs_remote_i_size(netfs_inode(inode));
+ 	if (end > remote_i_size && i_size > remote_i_size) {
+ 		unsigned long long extend_to = umin(end, i_size);
+ 		rc = SMB2_set_eof(xid, tcon, cfile->fid.persistent_fid,
+ 				  cfile->fid.volatile_fid, cfile->pid, extend_to);
+ 		if (rc >= 0)
+-			netfs_inode(inode)->remote_i_size = extend_to;
++			netfs_remote_i_size_max(netfs_inode(inode), extend_to);
+ 	}
+ 
+ unlock:
+@@ -4071,7 +4070,7 @@ static long smb3_collapse_range(struct file *file, struct cifs_tcon *tcon,
+ 		goto out_2;
+ 
+ 	truncate_pagecache_range(inode, off, old_eof);
+-	ictx->zero_point = old_eof;
++	netfs_set_zero_point(ictx, old_eof);
+ 	netfs_wait_for_outstanding_io(inode);
+ 
+ 	rc = __smb2_copychunk_range(xid, cfile, cfile, off + len,
+@@ -4089,7 +4088,7 @@ static long smb3_collapse_range(struct file *file, struct cifs_tcon *tcon,
+ 
+ 	truncate_setsize(inode, new_eof);
+ 	netfs_resize_file(&cifsi->netfs, new_eof, true);
+-	ictx->zero_point = new_eof;
++	netfs_set_zero_point(ictx, new_eof);
+ 	fscache_resize_cookie(cifs_inode_cookie(inode), new_eof);
+ out_2:
+ 	filemap_invalidate_unlock(inode->i_mapping);
+@@ -4153,7 +4152,7 @@ static long smb3_insert_range(struct file *file, struct cifs_tcon *tcon,
+ 				    off + len);
+ 	if (rc < 0)
+ 		goto out_2;
+-	cifsi->netfs.zero_point = new_eof;
++	netfs_set_zero_point(&cifsi->netfs, new_eof);
+ 
+ 	rc = smb3_zero_data(file, tcon, off, len, xid);
+ 	if (rc < 0)
+diff --git a/fs/smb/client/smb2pdu.c b/fs/smb/client/smb2pdu.c
+index 6d610f136..15ecf711b 100644
+--- a/fs/smb/client/smb2pdu.c
++++ b/fs/smb/client/smb2pdu.c
+@@ -4720,7 +4720,7 @@ smb2_readv_callback(struct mid_q_entry *mid)
+ 	} else {
+ 		size_t trans = rdata->subreq.transferred + rdata->got_bytes;
+ 		if (trans < rdata->subreq.len &&
+-		    rdata->subreq.start + trans >= ictx->remote_i_size) {
++		    rdata->subreq.start + trans >= netfs_remote_i_size(ictx)) {
+ 			rdata->result = 0;
+ 			if (rdata->subreq.start + trans >= i_size_read(&ictx->inode))
+ 				__set_bit(NETFS_SREQ_HIT_EOF, &rdata->subreq.flags);
+diff --git a/include/linux/netfs.h b/include/linux/netfs.h
+index fff3d4fc6..efff055a5 100644
+--- a/include/linux/netfs.h
++++ b/include/linux/netfs.h
+@@ -62,6 +62,9 @@ struct netfs_inode {
+ 	struct fscache_cookie	*cache;
+ #endif
+ 	struct mutex		wb_lock;	/* Writeback serialisation */
++#if BITS_PER_LONG == 32
++	seqlock_t		size_lock;	/* Stops remote_i_size/zero_point tearing on 32-bit */
++#endif
+ 	loff_t			remote_i_size;	/* Size of the remote file */
+ 	loff_t			zero_point;	/* Size after which we assume there's no data
+ 						 * on the server */
+@@ -73,6 +76,137 @@ struct netfs_inode {
+ #define NETFS_ICTX_SINGLE_NO_UPLOAD 4		/* Monolithic payload, cache but no upload */
+ };
+ 
++/*
++ * remote_i_size and zero_point are 64-bit.  On a 64-bit kernel one
++ * READ_ONCE()/WRITE_ONCE() is a single atomic access, so they cannot tear.  On
++ * a 32-bit kernel each access is two loads or stores and can tear, so there
++ * they are guarded by a seqlock: readers retry if a write overlapped them and
++ * writers serialise on the lock (CVE-2026-64160).
++ */
++#if BITS_PER_LONG == 64
++
++static inline loff_t netfs_remote_i_size(const struct netfs_inode *ctx)
++{
++	return READ_ONCE(ctx->remote_i_size);
++}
++
++static inline void netfs_set_remote_i_size(struct netfs_inode *ctx, loff_t size)
++{
++	WRITE_ONCE(ctx->remote_i_size, size);
++}
++
++static inline void netfs_remote_i_size_max(struct netfs_inode *ctx, loff_t size)
++{
++	loff_t old = READ_ONCE(ctx->remote_i_size);
++
++	while (old < size && !try_cmpxchg_relaxed(&ctx->remote_i_size, &old, size))
++		;
++}
++
++static inline loff_t netfs_zero_point(const struct netfs_inode *ctx)
++{
++	return READ_ONCE(ctx->zero_point);
++}
++
++static inline void netfs_set_zero_point(struct netfs_inode *ctx, loff_t point)
++{
++	WRITE_ONCE(ctx->zero_point, point);
++}
++
++static inline void netfs_zero_point_max(struct netfs_inode *ctx, loff_t point)
++{
++	loff_t old = READ_ONCE(ctx->zero_point);
++
++	while (old < point && !try_cmpxchg_relaxed(&ctx->zero_point, &old, point))
++		;
++}
++
++static inline void netfs_zero_point_min(struct netfs_inode *ctx, loff_t point)
++{
++	loff_t old = READ_ONCE(ctx->zero_point);
++
++	while (old > point && !try_cmpxchg_relaxed(&ctx->zero_point, &old, point))
++		;
++}
++
++#elif BITS_PER_LONG == 32
++
++static inline loff_t netfs_remote_i_size(const struct netfs_inode *ctx)
++{
++	loff_t size;
++	unsigned int seq;
++
++	do {
++		seq = read_seqbegin(&ctx->size_lock);
++		size = ctx->remote_i_size;
++	} while (read_seqretry(&ctx->size_lock, seq));
++	return size;
++}
++
++static inline void netfs_set_remote_i_size(struct netfs_inode *ctx, loff_t size)
++{
++	unsigned long flags;
++
++	write_seqlock_irqsave(&ctx->size_lock, flags);
++	ctx->remote_i_size = size;
++	write_sequnlock_irqrestore(&ctx->size_lock, flags);
++}
++
++static inline void netfs_remote_i_size_max(struct netfs_inode *ctx, loff_t size)
++{
++	unsigned long flags;
++
++	write_seqlock_irqsave(&ctx->size_lock, flags);
++	if (ctx->remote_i_size < size)
++		ctx->remote_i_size = size;
++	write_sequnlock_irqrestore(&ctx->size_lock, flags);
++}
++
++static inline loff_t netfs_zero_point(const struct netfs_inode *ctx)
++{
++	loff_t point;
++	unsigned int seq;
++
++	do {
++		seq = read_seqbegin(&ctx->size_lock);
++		point = ctx->zero_point;
++	} while (read_seqretry(&ctx->size_lock, seq));
++	return point;
++}
++
++static inline void netfs_set_zero_point(struct netfs_inode *ctx, loff_t point)
++{
++	unsigned long flags;
++
++	write_seqlock_irqsave(&ctx->size_lock, flags);
++	ctx->zero_point = point;
++	write_sequnlock_irqrestore(&ctx->size_lock, flags);
++}
++
++static inline void netfs_zero_point_max(struct netfs_inode *ctx, loff_t point)
++{
++	unsigned long flags;
++
++	write_seqlock_irqsave(&ctx->size_lock, flags);
++	if (ctx->zero_point < point)
++		ctx->zero_point = point;
++	write_sequnlock_irqrestore(&ctx->size_lock, flags);
++}
++
++static inline void netfs_zero_point_min(struct netfs_inode *ctx, loff_t point)
++{
++	unsigned long flags;
++
++	write_seqlock_irqsave(&ctx->size_lock, flags);
++	if (ctx->zero_point > point)
++		ctx->zero_point = point;
++	write_sequnlock_irqrestore(&ctx->size_lock, flags);
++}
++
++#else
++#error "netfs: unsupported BITS_PER_LONG"
++#endif
++
+ /*
+  * A netfs group - for instance a ceph snap.  This is marked on dirty pages and
+  * pages marked with a group must be flushed before they can be written under
+@@ -491,6 +625,9 @@ static inline void netfs_inode_init(struct netfs_inode *ctx,
+ 				    bool use_zero_point)
+ {
+ 	ctx->ops = ops;
++#if BITS_PER_LONG == 32
++	seqlock_init(&ctx->size_lock);
++#endif
+ 	ctx->remote_i_size = i_size_read(&ctx->inode);
+ 	ctx->zero_point = LLONG_MAX;
+ 	ctx->flags = 0;
+@@ -518,9 +655,8 @@ static inline void netfs_resize_file(struct netfs_inode *ctx, loff_t new_i_size,
+ 				     bool changed_on_server)
+ {
+ 	if (changed_on_server)
+-		ctx->remote_i_size = new_i_size;
+-	if (new_i_size < ctx->zero_point)
+-		ctx->zero_point = new_i_size;
++		netfs_set_remote_i_size(ctx, new_i_size);
++	netfs_zero_point_min(ctx, new_i_size);
+ }
+ 
+ /**
+diff --git a/include/uapi/linux/lsm.h b/include/uapi/linux/lsm.h
+index 938593dfd..ef8583bb6 100644
+--- a/include/uapi/linux/lsm.h
++++ b/include/uapi/linux/lsm.h
+@@ -65,6 +65,7 @@ struct lsm_ctx {
+ #define LSM_ID_IMA		111
+ #define LSM_ID_EVM		112
+ #define LSM_ID_IPE		113
++#define LSM_ID_PRISM		900
+ 
+ /*
+  * LSM_ATTR_XXX definitions identify different LSM attributes
+diff --git a/security/Kconfig b/security/Kconfig
+index 285f284df..2e2f53698 100644
+--- a/security/Kconfig
++++ b/security/Kconfig
+@@ -226,6 +226,7 @@ source "security/tomoyo/Kconfig"
+ source "security/apparmor/Kconfig"
+ source "security/loadpin/Kconfig"
+ source "security/yama/Kconfig"
++source "security/prism/Kconfig"
+ source "security/safesetid/Kconfig"
+ source "security/lockdown/Kconfig"
+ source "security/landlock/Kconfig"
+diff --git a/security/Makefile b/security/Makefile
+index 22ff4c8bd..efd5ecaf1 100644
+--- a/security/Makefile
++++ b/security/Makefile
+@@ -19,6 +19,7 @@ obj-$(CONFIG_HAS_SECURITY_AUDIT)	+= lsm_audit.o
+ obj-$(CONFIG_SECURITY_TOMOYO)		+= tomoyo/
+ obj-$(CONFIG_SECURITY_APPARMOR)		+= apparmor/
+ obj-$(CONFIG_SECURITY_YAMA)		+= yama/
++obj-$(CONFIG_SECURITY_PRISM)		+= prism/
+ obj-$(CONFIG_SECURITY_LOADPIN)		+= loadpin/
+ obj-$(CONFIG_SECURITY_SAFESETID)       += safesetid/
+ obj-$(CONFIG_SECURITY_LOCKDOWN_LSM)	+= lockdown/
+diff --git a/security/prism/Kconfig b/security/prism/Kconfig
+new file mode 100644
+index 000000000..1292ff8c8
+--- /dev/null
++++ b/security/prism/Kconfig
+@@ -0,0 +1,6 @@
++config SECURITY_PRISM
++	bool "prism security module"
++	depends on SECURITY
++	default n
++	help
++	  hollow's prism LSM. if unsure, say n.
+diff --git a/security/prism/Makefile b/security/prism/Makefile
+new file mode 100644
+index 000000000..7da4b70c4
+--- /dev/null
++++ b/security/prism/Makefile
+@@ -0,0 +1 @@
++obj-$(CONFIG_SECURITY_PRISM) += prism_lsm.o
+diff --git a/security/prism/prism_lsm.c b/security/prism/prism_lsm.c
+new file mode 100644
+index 000000000..eee05582b
+--- /dev/null
++++ b/security/prism/prism_lsm.c
+@@ -0,0 +1,140 @@
++// SPDX-License-Identifier: GPL-2.0
++#define pr_fmt(fmt) "prism: " fmt
++
++#include <linux/lsm_hooks.h>
++#include <linux/binfmts.h>
++#include <linux/sched.h>
++#include <linux/sched/signal.h>
++#include <linux/capability.h>
++#include <linux/security.h>
++#include <linux/fs.h>
++#include <linux/init.h>
++#include <uapi/linux/lsm.h>
++
++/*
++ * every task gets one of these, owned by prism. apps can't touch it.
++ * "inside" = this task lives in a prism. off by default, and
++ * children inherit it on fork so an app can't escape by forking.
++ * there is no way to turn it back off. that is on purpose.
++ */
++struct prism_task {
++	bool inside;
++};
++
++static struct lsm_blob_sizes prism_blob_sizes __ro_after_init = {
++	.lbs_task = sizeof(struct prism_task),
++};
++
++static bool prism_ready __ro_after_init;
++
++static inline struct prism_task *prism_task(const struct task_struct *t)
++{
++	return t->security + prism_blob_sizes.lbs_task;
++}
++
++/* new task: copy the flag from the parent */
++static int prism_task_alloc(struct task_struct *task, u64 clone_flags)
++{
++	WRITE_ONCE(prism_task(task)->inside, READ_ONCE(prism_task(current)->inside));
++	return 0;
++}
++
++static int prism_bprm_check(struct linux_binprm *bprm)
++{
++	if (READ_ONCE(prism_task(current)->inside))
++		pr_info_ratelimited("exec %s inside prism (pid %d, %s)\n",
++				    bprm->filename, current->pid,
++				    current->comm);
++	return 0;
++}
++
++/*
++ * the setter: write a pid into /sys/kernel/security/prism/enter and that
++ * whole process (every thread) goes inside. one way only.
++ *
++ * for now root decides (CAP_SYS_ADMIN). TODO: hand this to -9 (hyphen9)
++ * once it exists. do it before the app starts running its own threads,
++ * a thread being created at the exact moment can be missed.
++ */
++static ssize_t prism_enter_write(struct file *file, const char __user *buf,
++				 size_t len, loff_t *ppos)
++{
++	struct task_struct *t, *th;
++	int nr, ret;
++
++	if (!capable(CAP_SYS_ADMIN))
++		return -EPERM;
++	/* something already inside a prism can't put anything else anywhere */
++	if (READ_ONCE(prism_task(current)->inside))
++		return -EPERM;
++
++	ret = kstrtoint_from_user(buf, len, 10, &nr);
++	if (ret)
++		return ret;
++	if (nr <= 0)
++		return -EINVAL;
++
++	rcu_read_lock();
++	t = find_task_by_vpid(nr);
++	if (!t) {
++		rcu_read_unlock();
++		return -ESRCH;
++	}
++	if (t->flags & PF_KTHREAD) {
++		rcu_read_unlock();
++		return -EINVAL;
++	}
++	for_each_thread(t, th)
++		WRITE_ONCE(prism_task(th)->inside, true);
++	rcu_read_unlock();
++
++	pr_info("pid %d is now inside a prism\n", nr);
++	return len;
++}
++
++static const struct file_operations prism_enter_fops = {
++	.write = prism_enter_write,
++	.llseek = noop_llseek,
++};
++
++static int __init prism_fs_init(void)
++{
++	struct dentry *dir, *f;
++
++	if (!prism_ready)
++		return 0;
++
++	dir = securityfs_create_dir("prism", NULL);
++	if (IS_ERR(dir))
++		return PTR_ERR(dir);
++
++	f = securityfs_create_file("enter", 0200, dir, NULL, &prism_enter_fops);
++	if (IS_ERR(f))
++		return PTR_ERR(f);
++	return 0;
++}
++fs_initcall(prism_fs_init);
++
++static struct security_hook_list prism_hooks[] __ro_after_init = {
++	LSM_HOOK_INIT(task_alloc, prism_task_alloc),
++	LSM_HOOK_INIT(bprm_check_security, prism_bprm_check),
++};
++
++static const struct lsm_id prism_lsmid = {
++	.name = "prism",
++	.id = LSM_ID_PRISM,
++};
++
++static int __init prism_init(void)
++{
++	security_add_hooks(prism_hooks, ARRAY_SIZE(prism_hooks), &prism_lsmid);
++	prism_ready = true;
++	pr_info("loaded\n");
++	return 0;
++}
++
++DEFINE_LSM(prism) = {
++	.name = "prism",
++	.init = prism_init,
++	.blobs = &prism_blob_sizes,
++};
